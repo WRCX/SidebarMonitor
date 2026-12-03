@@ -156,7 +156,11 @@ internal static class Program
         // --force-intel bypasses the consent marker for testing (mirrors --force-sdk).
         IntelMsr? intelMsr = null;
         string? intelErr = null;
-        bool intelTried = false;
+        // Retried on a timer, not once per opt-in: the natural order is to flip the toggle, read that
+        // PawnIO is needed, and install it afterwards. With a single attempt that left the sensors off
+        // until the helper restarted.
+        var intelRetry = new RetryGate(30_000);
+        int intelReadFails = 0;
         bool noIntel = args.Contains("--no-intel");
         bool forceIntel = args.Contains("--force-intel");
         if (noIntel)
@@ -405,7 +409,8 @@ internal static class Program
 
             // On-demand PM_Table dump for the "support my CPU" GitHub-issue flow: the UI drops a
             // request file, we answer next to it. Served even (especially) on unmapped versions.
-            if (DiagBridge.DumpRequested)
+            // (Intel answers further down, with its own registers.)
+            if (!CpuVendor.IsIntel && DiagBridge.DumpRequested)
                 DiagBridge.WriteDump(pawnIo is not null
                     ? pawnIo.DumpDiagnostics()
                     : $"pawnio=cerrado ({pawnIoErr ?? "opt-in apagado o driver no instalado"})\n");
@@ -458,24 +463,48 @@ internal static class Program
             if (!noIntel && (CpuVendor.IsIntel || forceIntel))
             {
                 bool wanted = forceIntel || ConsentMarker.IntelSensorsEnabled;
-                if (wanted && intelMsr is null && !intelTried)
+                if (wanted && intelMsr is null && intelRetry.TryTake(Environment.TickCount64))
                 {
-                    intelTried = true;
-                    intelMsr = IntelMsr.TryOpen(out intelErr);
-                    Console.WriteLine($"Intel MSR (PawnIO): {(intelMsr is not null
-                        ? $"abierto (Tjmax {intelMsr.TjMaxC:F0} C, temp por-nucleo + potencia RAPL)"
-                        : $"no disponible - {intelErr}")}");
+                    string? before = intelErr;
+                    intelMsr = IntelMsr.TryOpen(out string? openErr);
+                    intelReadFails = 0;
+                    if (intelMsr is not null)
+                        Console.WriteLine($"Intel MSR (PawnIO): abierto (Tjmax {intelMsr.TjMaxC:F0} C, temp por-nucleo + potencia RAPL)");
+                    else
+                    {
+                        intelErr = openErr;
+                        if (openErr != before)   // a retry that fails the same way is not news
+                            Console.WriteLine($"Intel MSR (PawnIO): no disponible - {openErr}");
+                    }
                 }
                 else if (!wanted)
                 {
                     if (intelMsr is not null) { intelMsr.Dispose(); intelMsr = null; Console.WriteLine("Intel MSR: cerrado (opt-out)."); }
-                    intelTried = false;   // allow one fresh attempt if the user opts back in
+                    intelErr = null;
+                    intelRetry.Reset();   // opting back in tries at once
                 }
             }
 
+            // After the Intel block, so a toggle flipped this second is already in the answer.
+            if (CpuVendor.IsIntel && DiagBridge.DumpRequested)
+                DiagBridge.WriteDump(IntelMsr.Diagnose(intelMsr, ConsentMarker.IntelSensorsEnabled, intelErr));
+
             snapshot.CpuIntelOk = 0;
             snapshot.CpuThrottleFlags = 0;
-            if (intelMsr is not null && intelMsr.TryRead(out var intelData))
+            IntelMsr.Data intelData = default;
+            bool intelRead = intelMsr is not null && intelMsr.TryRead(out intelData);
+            if (intelRead) { intelReadFails = 0; intelErr = null; }
+            else if (intelMsr is not null && ++intelReadFails >= 10)
+            {
+                // Open but mute for ten windows: PawnIO was reinstalled or its driver stopped, and this
+                // handle will never answer again. Close it; the retry above opens a fresh one.
+                intelErr = "opened, but no core returned a temperature";
+                Console.WriteLine($"Intel MSR: {intelErr}; se reintentara.");
+                intelMsr.Dispose();
+                intelMsr = null;
+                intelReadFails = 0;
+            }
+            if (intelRead)
             {
                 snapshot.CpuIntelOk = 1;
                 snapshot.CpuTempC = intelData.TempC;
@@ -483,11 +512,10 @@ internal static class Program
                 snapshot.CpuVidV = intelData.VidV;   // core voltage (0 = unavailable on this part)
                 snapshot.CpuThrottleFlags = intelData.ThrottleFlags;
                 snapshot.CpuPhysicalCores = 0;   // Intel fills per-LOGICAL temps/C0 directly (no phys map)
-                int n = Math.Min(intelData.CoreCount, 16);
-                for (int i = 0; i < n; i++)
+                for (int i = 0; i < SnapshotLayout.MaxCores; i++)
                 {
-                    snapshot.CpuCoreTempsC[i] = intelData.CoreTempsC[i];
-                    if (intelData.CoreC0Pct is not null) snapshot.CpuCoreC0Pct[i] = intelData.CoreC0Pct[i];
+                    snapshot.CpuLogicalTempsC[i] = intelData.CoreTempsC![i];   // NaN past the last core
+                    snapshot.CpuLogicalC0Pct[i] = intelData.CoreC0Pct![i];
                 }
                 // Real per-core boost clock (APERF/MPERF); 0 on the first window (no delta yet). This
                 // is the "fastest core right now" value shown on the boost line.

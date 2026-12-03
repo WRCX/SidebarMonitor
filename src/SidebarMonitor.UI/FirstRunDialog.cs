@@ -12,8 +12,8 @@ namespace SidebarMonitor.UI;
 /// Shown once, on first run, and branched by CPU vendor:
 ///  • AMD  → present the Ryzen Master Monitoring SDK EULA; the deep CPU sensors (temp, watts, C0,
 ///           per-core boost) stay off until the user accepts (AMD's redistribution condition).
-///  • Intel → explain that equivalent CPU sensors need a ring0 driver (PawnIO) that isn't bundled
-///           yet, so the app runs in PDH-only mode. No AMD EULA is ever shown to an Intel user.
+///  • Intel → explain that the CPU sensors need PawnIO (a signed ring0 driver the user installs) and
+///           the opt-in in Settings; until then the app runs in PDH-only mode. No AMD EULA is ever shown to an Intel user.
 ///  • other → no dialog; just record that first-run ran.
 /// The user's answer is persisted in <see cref="UiConfig"/> and, for AMD, mirrored to the marker
 /// file the elevated helper reads (<see cref="ConsentMarker"/>).
@@ -127,15 +127,15 @@ internal static class FirstRunDialog
             "ofrece una vía oficial y firmada para leer la temperatura y los vatios del procesador.")));
         body.Children.Add(Para(Loc.T(
             "Esos sensores viven en registros del chip (MSR) a los que solo se llega con un driver a " +
-            "nivel de kernel (ring 0), como PawnIO. SidebarMonitor todavía no lo incluye, así que por " +
-            "ahora el detalle profundo de la CPU (temp/vatios/C0/boost por núcleo) no está disponible.")));
+            "nivel de kernel (ring 0). SidebarMonitor los lee con PawnIO, un driver firmado que instalas " +
+            "tú aparte, si quieres.")));
         body.Children.Add(Para(Loc.T(
-            "Lo que sí verás con normalidad: uso y frecuencia por núcleo (Windows PDH), procesos, red, " +
+            "Lo que verás sin instalar nada: uso y frecuencia por núcleo (Windows PDH), procesos, red, " +
             "discos y su temperatura, y la GPU — incluida temperatura/vatios si el driver de tu GPU " +
             "(NVIDIA / AMD / Intel) los expone.")));
         body.Children.Add(Para(Loc.T(
-            "El soporte de sensores Intel (vía ring0/PawnIO) está en la hoja de ruta. Cuando llegue, " +
-            "este mismo aviso te pedirá permiso para instalar ese componente.")));
+            "Para tener temperatura y vatios: instala PawnIO (pawnio.eu) y activa Ajustes → Diagnóstico → " +
+            "«Sensores CPU (PawnIO)». Puedes hacerlo cuando quieras.")));
 
         var win = MakeWindow(Loc.T("SidebarMonitor — nota sobre CPUs Intel"), body, out var buttons, out _);
         var ok = PrimaryButton(Loc.T("Entendido, continuar"));

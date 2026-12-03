@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using SidebarMonitor.Shared;
 
 namespace SidebarMonitor.Etw;
 
@@ -36,8 +37,9 @@ internal sealed class IntelMsr : IDisposable
     private const uint IA32_MPERF                = 0x0E7;
     private const uint IA32_APERF                = 0x0E8;
 
-    /// <summary>Per-logical-core temperature cap (matches EtwSnapshot.CpuCoreTempsC width).</summary>
-    private const int MaxCores = 16;
+    /// <summary>Logical cores read (the width of EtwSnapshot.CpuLogicalTempsC, and of the affinity
+    /// mask the per-core reads pin with).</summary>
+    private const int MaxCores = SnapshotLayout.MaxCores;
 
     /// <summary>Active-throttle flags (mirror EtwSnapshot.CpuThrottleFlags / CpuInfo.ThrottleFlags).</summary>
     private const byte ThrThermal = 1, ThrPower = 2, ThrCurrent = 4;
@@ -117,14 +119,14 @@ internal sealed class IntelMsr : IDisposable
     {
         error = null;
         string binPath = Path.Combine(AppContext.BaseDirectory, "IntelMSR.bin");
-        if (!File.Exists(InstalledLibPath)) { error = "PawnIO no instalado (falta PawnIOLib.dll)"; return null; }
-        if (!File.Exists(binPath)) { error = "IntelMSR.bin no encontrado junto al helper"; return null; }
+        if (!File.Exists(InstalledLibPath)) { error = "PawnIO not installed (PawnIOLib.dll missing)"; return null; }
+        if (!File.Exists(binPath)) { error = "IntelMSR.bin not found next to the helper"; return null; }
 
         var p = new IntelMsr();
         try
         {
             int hr = pawnio_open(out p._handle);
-            if (hr != 0) { error = $"pawnio_open devolvio 0x{hr:X8}"; return null; }
+            if (hr != 0) { error = $"pawnio_open returned 0x{hr:X8}"; return null; }
 
             byte[] blob = File.ReadAllBytes(binPath);
             hr = pawnio_load(p._handle, blob, (nuint)blob.Length);
@@ -132,7 +134,7 @@ internal sealed class IntelMsr : IDisposable
             {
                 // The module's main() rejects non-Intel / non-x64 with STATUS_NOT_SUPPORTED.
                 pawnio_close(p._handle);
-                error = $"pawnio_load devolvio 0x{hr:X8} (CPU no Intel/x64?)";
+                error = $"pawnio_load returned 0x{hr:X8}";
                 return null;
             }
 
@@ -172,7 +174,7 @@ internal sealed class IntelMsr : IDisposable
 
             return p;
         }
-        catch (DllNotFoundException) { error = "PawnIOLib.dll no cargable"; return null; }
+        catch (DllNotFoundException) { error = "PawnIOLib.dll could not be loaded"; return null; }
         catch (Exception ex) { error = ex.Message; return null; }
     }
 
@@ -324,12 +326,51 @@ internal sealed class IntelMsr : IDisposable
         return f;
     }
 
-    private bool ReadMsr(uint msr, out ulong value)
+    private bool ReadMsr(uint msr, out ulong value) => ReadMsrRaw(msr, out value) == 0;
+
+    private int ReadMsrRaw(uint msr, out ulong value)
     {
         _in[0] = msr;
+        _out[0] = 0;   // a failed read must not hand back the previous register's value
         int rc = pawnio_execute(_handle, "ioctl_read_msr", _in, 1, _out, 1, out _);
         value = _out[0];
-        return rc == 0;
+        return rc;
+    }
+
+    /// <summary>
+    /// Plain-text state for the "copy sensors diagnostics" report: what is installed, why the last
+    /// attempt failed, and (when open) every register we use, with its result code. This is what tells
+    /// "PawnIO missing" from "the driver refused" from "this CPU answers something we don't expect".
+    /// </summary>
+    public static string Diagnose(IntelMsr? open, bool optIn, string? lastError)
+    {
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        var sb = new System.Text.StringBuilder(1024);
+        string lib = InstalledLibPath;
+        string libVersion = "missing";
+        try { if (File.Exists(lib)) libVersion = FileVersionInfo.GetVersionInfo(lib).FileVersion ?? "present"; }
+        catch { libVersion = "unreadable"; }
+        sb.AppendLine(ci, $"opt_in={optIn}");
+        sb.AppendLine(ci, $"pawniolib={libVersion}");
+        sb.AppendLine(ci, $"module={(File.Exists(Path.Combine(AppContext.BaseDirectory, "IntelMSR.bin")) ? "present" : "missing")}");
+        sb.AppendLine(ci, $"open={open is not null}");
+        sb.AppendLine(ci, $"last_error={lastError ?? "none"}");
+        sb.AppendLine(ci, $"logical_cores={Environment.ProcessorCount}");
+        if (open is null) return sb.ToString();
+
+        sb.AppendLine(ci, $"tjmax={open._tjMax}");
+        foreach (uint msr in (ReadOnlySpan<uint>)[IA32_THERM_STATUS, IA32_PACKAGE_THERM_STATUS,
+                     MSR_TEMPERATURE_TARGET, MSR_RAPL_POWER_UNIT, MSR_PKG_POWER_LIMIT,
+                     MSR_PKG_ENERGY_STATUS, MSR_PLATFORM_INFO, IA32_PERF_STATUS, IA32_MPERF, IA32_APERF])
+        {
+            try
+            {
+                int rc = open.ReadMsrRaw(msr, out ulong v);
+                sb.AppendLine(ci, $"msr_0x{msr:X3}: rc=0x{rc:X8} value=0x{v:X16}");
+            }
+            catch (Exception ex) { sb.AppendLine(ci, $"msr_0x{msr:X3}: {ex.GetType().Name}"); }
+        }
+        return sb.ToString();
     }
 
     public void Dispose()

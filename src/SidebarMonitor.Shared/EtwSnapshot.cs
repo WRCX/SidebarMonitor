@@ -7,7 +7,7 @@ public static class EtwLayout
 {
     /// <summary>'SBME' little-endian.</summary>
     public const uint Signature = 0x454D4253;
-    public const uint Version = 18;   // 18: PageUse
+    public const uint Version = 19;   // 18: PageUse; 19: per-logical-core Intel temperatures and C0 (more than 16 cores)
     /// <summary>Global\ on purpose: there is exactly ONE elevated helper per machine (the NT Kernel
     /// Logger session it owns is single-instance machine-wide), and every user's session must see
     /// it. Creating a Global\ map needs SeCreateGlobalPrivilege — the helper is elevated, so it has
@@ -153,10 +153,18 @@ public struct EtwSnapshot
 
     /// <summary>Bitmask of what the Intel MSR path provided this window. Bit 0: CpuTempC holds the
     /// hottest logical-core temperature (Tjmax − IA32_THERM_STATUS readout), CpuTjMaxC holds the real
-    /// Tjmax, and CpuCoreTempsC[i] holds the per-LOGICAL-core temperature (1:1, not the AMD physical
-    /// mapping). Bit 1: CpuPackageW holds RAPL package power. 0 = Intel path closed or read failed.
+    /// Tjmax, and CpuLogicalTempsC / CpuLogicalC0Pct hold the per-LOGICAL-core values (1:1 with the
+    /// rows, not the AMD physical mapping). Bit 1: CpuPackageW holds RAPL package power. 0 = Intel path closed or read failed.
     /// Mutually exclusive with the AMD sources in practice (a CPU is one vendor).</summary>
     public byte CpuIntelOk;
+
+    /// <summary>Per-LOGICAL-core temperature (°C) on Intel; NaN where a read failed. Separate from
+    /// <see cref="CpuCoreTempsC"/>, which is 16 wide: a hybrid Intel goes well past that (a 265KF has
+    /// 20 logical cores, a 14900K 32).</summary>
+    public CoreUsageArray CpuLogicalTempsC;
+
+    /// <summary>Per-LOGICAL-core C0 residency % on Intel; -1 when unavailable.</summary>
+    public CoreUsageArray CpuLogicalC0Pct;
 
     /// <summary>Active throttle cap as flags (bit0 thermal, bit1 power, bit2 current), from Intel's
     /// IA32_THERM_STATUS / IA32_PACKAGE_THERM_STATUS status bits. 0 on AMD (limiter comes from the

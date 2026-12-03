@@ -55,7 +55,7 @@ Everything renders on any machine, but the **richest data depends on your hardwa
 
 | Feature | Needs | Without it |
 |---|---|---|
-| CPU temp / power / per-core temp / throttle | **AMD Ryzen** + Ryzen Master Monitoring SDK (accepted at first run) | Those fields show `—`; everything else works. Intel is detected and the app explains why (ring0 needed). |
+| CPU temp / power / per-core temp / throttle | **AMD Ryzen** + Ryzen Master Monitoring SDK (accepted at first run), or **Intel** + [PawnIO](https://pawnio.eu) (installed by you, then enabled in Settings → Diagnostics) | Those fields show `—`; everything else works. |
 | NVIDIA GPU temp/power/fan/VRAM | NVIDIA driver (NVML) | GPU still shows per-engine activity via D3DKMT. |
 | AMD GPU temp/power/fan/clocks/VRAM | AMD Adrenalin driver (ADLX) | GPU still shows per-engine activity via D3DKMT. |
 | Per-core process colours, per-process network | The elevated helper (`SidebarMonitor.Etw`) | Bars still show usage; no per-process attribution. |
@@ -138,7 +138,7 @@ A kernel ETW session and the AMD SDK both require elevation. Isolating them in a
 No. Nothing leaves your machine — no analytics, no crash reporting, no network activity at all during normal use. See [PRIVACY.md](PRIVACY.md).
 
 **What about Intel CPUs?**
-Intel CPU temperature/power needs a ring0 MSR path (e.g. PawnIO) that isn't bundled. The app detects Intel, tells you why those fields are blank, and everything else (GPU, memory, network, disks, processes) works normally.
+Intel publishes no monitoring SDK, so CPU temperature and power are read through [PawnIO](https://pawnio.eu), a signed driver you install yourself. Then turn on **Settings → Diagnostics → CPU sensors (PawnIO)**. Without it those fields stay blank and everything else (GPU, memory, network, disks, processes) works normally.
 
 **More questions?** See the full [FAQ](docs/FAQ.md).
 

@@ -43,7 +43,8 @@ time bytes move, and that's you initiating it.
 | Feature | Needs |
 |---|---|
 | CPU per-core usage & frequency, memory, network, disks, processes | Any Windows 11 x64 machine |
-| CPU temperature, package power, per-core temp, C0/sleep, throttle, best-core | **AMD Ryzen** + the Ryzen Master SDK (accepted on first run) |
+| CPU temperature, package power, per-core temp, C0/sleep, throttle | **AMD Ryzen** + the Ryzen Master SDK (accepted on first run), or **Intel** + PawnIO (see below) |
+| Best-core marks | **AMD Ryzen** + the Ryzen Master SDK |
 | NVIDIA GPU temp/power/fan/clocks/VRAM | NVIDIA driver (NVML) |
 | AMD GPU (Radeon dGPU / Ryzen iGPU) temp/power/fan/clocks/VRAM | AMD Adrenalin driver (ADLX) |
 | Per-GPU per-engine activity (3D/compute/decode/encode) | Any GPU (D3DKMT — no vendor SDK needed) |
@@ -54,10 +55,18 @@ Best experience: a **Ryzen CPU with an NVIDIA or AMD GPU**.
 ## What about Intel CPUs?
 
 Intel CPU temperature and power live in model-specific registers (MSRs) reachable only through a
-ring0 driver (e.g. PawnIO), which SidebarMonitor doesn't bundle yet. On Intel the app detects this,
-tells you why those fields are blank, and everything else — per-core usage/frequency, GPU, memory,
-network, disks, processes — works normally. Intel sensor support via a signed ring0 path is on the
-roadmap.
+ring0 driver, and Intel publishes no monitoring SDK. SidebarMonitor reads them through
+[PawnIO](https://pawnio.eu), a signed driver that you install yourself. It is optional:
+
+1. Install PawnIO.
+2. Turn on **Settings → Diagnostics → CPU sensors (PawnIO)**. «Show temperature» on the CPU page only
+   displays the value; this is the option that reads it.
+3. Within about half a minute the temperature and watts should appear.
+
+If they don't, click **Copy sensors diagnostics** on the same page and paste the text into a
+[GitHub issue](https://github.com/WRCX/SidebarMonitor/issues). It was validated on older Intel chips;
+reports from newer ones are welcome. Without PawnIO everything else (per-core usage and frequency, GPU,
+memory, network, disks, processes) works normally.
 
 ## Where is my configuration stored?
 

@@ -53,6 +53,25 @@ public class LocStringsTests
             string.Join("\n  ", orphans.Select(o => $"\"{Escape(o)}\"")));
     }
 
+    /// <summary>The same word in both languages, so an entry would only repeat the key.</summary>
+    private static readonly HashSet<string> SameInBoth =
+        ["CPU", "GPU", "DOCKER", "WSL", "Auto", "M", "{0:F0} %", "{0:F0} °C"];
+
+    /// <summary>
+    /// A string that was never translated: it shows in Spanish to everyone else. That is how the one
+    /// setting Intel users need read «Sensores CPU (PawnIO)» on an English panel (issue #3).
+    /// </summary>
+    [Fact]
+    public void Every_Loc_T_call_has_a_translation()
+    {
+        var missing = UsedKeys.Value
+            .Where(k => !LocStrings.En.ContainsKey(k) && !SameInBoth.Contains(k)).ToList();
+
+        Assert.True(missing.Count == 0,
+            "Strings with no English in LocStrings (add one, or list it in SameInBoth):\n  " +
+            string.Join("\n  ", missing.Select(m => $"\"{Escape(m)}\"")));
+    }
+
     /// <summary>
     /// Loc.T's params overload runs the translation through string.Format, so a placeholder present in
     /// Spanish but missing in English throws FormatException at runtime — a crash, in the language we

@@ -6,6 +6,25 @@ All notable changes to SidebarMonitor are documented here. The format is based o
 
 ## [Unreleased]
 
+## [1.5.16] — 2026-12-03
+
+### Fixed
+
+- **Intel CPU sensors that never came on (#3).** The helper tried PawnIO once when the option was
+  turned on, so installing PawnIO afterwards left it off until a restart. It now retries every 30
+  seconds, and reopens PawnIO when it stops answering (a reinstall).
+- **Intel CPUs with more than 16 logical cores** had no temperature past the 16th and the maximum
+  ignored those cores. All of them are read now, up to 64.
+- **«Sensores CPU (PawnIO)» was in Spanish on an English panel**, with seven other Settings texts. They
+  are translated, and a test now fails on any text that is not.
+- **Settings, the first-run notice and the docs told Intel users the sensors did not exist**, or did not
+  say which option reads them. They now say how to turn them on.
+
+### Added
+
+- «Copiar diagnóstico de sensores» on Intel too, with the reason PawnIO could not be used and what each
+  register answered.
+
 ## [1.5.15] — 2026-11-13
 
 ### Fixed

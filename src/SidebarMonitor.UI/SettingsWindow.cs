@@ -305,7 +305,9 @@ internal sealed class SettingsWindow : Window
 
         p.Children.Add(SubHeader(Loc.T("Filas por núcleo")));
         p.Children.Add(Toggle(Loc.T("Mostrar frecuencia"), null, () => _cfg.ShowCoreFreq, v => { _cfg.ShowCoreFreq = v; _host.ApplyLive("cpugraph"); }));
-        p.Children.Add(Toggle(Loc.T("Mostrar temperatura"), Loc.T("Del SDK de AMD, o del PM_Table del SMU (PawnIO) en APUs móviles; colorea hacia rojo cerca del Tjmax."), () => _cfg.ShowCoreTemp, v => { _cfg.ShowCoreTemp = v; _host.ApplyLive("cpugraph"); }));
+        p.Children.Add(Toggle(Loc.T("Mostrar temperatura"), SidebarMonitor.Shared.CpuVendor.IsIntel
+                ? Loc.T("Solo muestra el dato. Para leerlo en Intel, instala PawnIO y activa Diagnóstico → «Sensores CPU (PawnIO)». Colorea hacia rojo cerca del Tjmax.")
+                : Loc.T("Del SDK de AMD, o del PM_Table del SMU (PawnIO) en APUs móviles; colorea hacia rojo cerca del Tjmax."), () => _cfg.ShowCoreTemp, v => { _cfg.ShowCoreTemp = v; _host.ApplyLive("cpugraph"); }));
         p.Children.Add(Choice(Loc.T("Posición de la métrica"), Loc.T("Dónde va la frecuencia/temperatura en la fila."),
             [(Loc.T("Dentro"), 0), (Loc.T("Al final"), 1), (Loc.T("Fuera"), 2)], () => _cfg.CoreMetricPos,
             v => { _cfg.CoreMetricPos = v; _host.ApplyLive("cpugraph"); }));
@@ -489,34 +491,7 @@ internal sealed class SettingsWindow : Window
                 () => _cfg.AmdAdvanced,
                 v => { _cfg.AmdAdvanced = v; _cfg.Save(); SidebarMonitor.Shared.ConsentMarker.SetAmdAdvanced(v); }));
 
-            // "Support my CPU" flow: copies a plain-text report + the SMU PM_Table dump so the user
-            // can paste it into the GitHub issue template. Nothing is ever sent automatically.
-            var diag = TextButton(Loc.T("Copiar diagnóstico de sensores"));
-            diag.ToolTip = Loc.T("Copia al portapapeles el estado de los sensores y el volcado del PM_Table, para pedir soporte de tu CPU en GitHub. No envía nada por sí solo.");
-            diag.Click += async (_, _) =>
-            {
-                diag.IsEnabled = false;
-                object original = diag.Content;
-                try
-                {
-                    SidebarMonitor.Shared.DiagBridge.RequestDump();
-                    string report = _host.BuildSensorDiagnostics();
-                    string? dump = null;
-                    for (int i = 0; i < 25 && dump is null; i++)   // helper answers on its next 1 s window
-                    {
-                        await System.Threading.Tasks.Task.Delay(200);
-                        dump = SidebarMonitor.Shared.DiagBridge.TryReadDump();
-                    }
-                    report += "\n-- pm_table --\n" + (dump ?? Loc.T("(el helper no respondió; ¿está corriendo y con PawnIO activado?)"));
-                    Clipboard.SetText(report);
-                    diag.Content = Loc.T("¡Copiado al portapapeles!");
-                }
-                catch { diag.Content = Loc.T("No se pudo copiar"); }
-                await System.Threading.Tasks.Task.Delay(2500);
-                diag.Content = original;
-                diag.IsEnabled = true;
-            };
-            p.Children.Add(diag);
+            p.Children.Add(SensorDiagnosticsButton());
         }
 
         if (SidebarMonitor.Shared.CpuVendor.IsIntel)
@@ -525,6 +500,7 @@ internal sealed class SettingsWindow : Window
                 Loc.T("Lee la temperatura por núcleo (MSR IA32_THERM_STATUS) y la potencia de paquete (RAPL) vía el driver firmado PawnIO. Es la única vía a temp/vatios de CPU en Intel: Intel no ofrece SDK de monitorización. Requiere PawnIO instalado (github.com/namazso/PawnIO)."),
                 () => _cfg.IntelSensors,
                 v => { _cfg.IntelSensors = v; _cfg.Save(); SidebarMonitor.Shared.ConsentMarker.SetIntelSensors(v); }));
+            p.Children.Add(SensorDiagnosticsButton());
         }
 
         // Fan (%) via the embedded controller — vendor-agnostic, so offered on every machine. Best-
@@ -633,6 +609,39 @@ internal sealed class SettingsWindow : Window
     private static CheckBox CheckOf(Border toggleRow) => (CheckBox)((Grid)toggleRow.Child).Children[1];
 
     // ── control framework ─────────────────────────────────────────────────────────────────────
+    /// <summary>"Support my CPU": copies a plain-text report plus what the CPU answers (PM_Table on AMD,
+    /// the MSRs on Intel), to paste into a GitHub issue. Nothing is ever sent automatically.</summary>
+    private Button SensorDiagnosticsButton()
+    {
+        var diag = TextButton(Loc.T("Copiar diagnóstico de sensores"));
+        diag.ToolTip = Loc.T("Copia al portapapeles el estado de los sensores y lo que responde tu CPU, para pedir ayuda en GitHub. No envía nada por sí solo.");
+        diag.Click += async (_, _) =>
+        {
+            diag.IsEnabled = false;
+            object original = diag.Content;
+            try
+            {
+                SidebarMonitor.Shared.DiagBridge.RequestDump();
+                string report = _host.BuildSensorDiagnostics();
+                string? dump = null;
+                for (int i = 0; i < 25 && dump is null; i++)   // helper answers on its next 1 s window
+                {
+                    await System.Threading.Tasks.Task.Delay(200);
+                    dump = SidebarMonitor.Shared.DiagBridge.TryReadDump();
+                }
+                string title = SidebarMonitor.Shared.CpuVendor.IsIntel ? "intel_msr" : "pm_table";
+                report += $"\n-- {title} --\n" + (dump ?? Loc.T("(el helper no respondió; ¿está corriendo y con PawnIO activado?)"));
+                Clipboard.SetText(report);
+                diag.Content = Loc.T("¡Copiado al portapapeles!");
+            }
+            catch { diag.Content = Loc.T("No se pudo copiar"); }
+            await System.Threading.Tasks.Task.Delay(2500);
+            diag.Content = original;
+            diag.IsEnabled = true;
+        };
+        return diag;
+    }
+
     private static StackPanel Page(string title)
     {
         var p = new StackPanel();

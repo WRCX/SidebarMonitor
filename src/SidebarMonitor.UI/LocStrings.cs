@@ -314,8 +314,21 @@ internal static class LocStrings
         ["Lee la temperatura real (Tctl) del SMU vía el driver firmado PawnIO. Imprescindible en portátiles Ryzen (el SDK de AMD no lee APUs móviles); en escritorio afina la media de die al hotspot que muestra HWiNFO. Requiere PawnIO instalado (github.com/namazso/PawnIO)."]
             = "Reads the real temperature (Tctl) from the SMU via the signed PawnIO driver. Essential on Ryzen laptops (AMD's SDK can't read mobile APUs); on desktop it refines the die-average into the hotspot HWiNFO shows. Requires PawnIO installed (github.com/namazso/PawnIO).",
         ["Copiar diagnóstico de sensores"] = "Copy sensors diagnostics",
-        ["Copia al portapapeles el estado de los sensores y el volcado del PM_Table, para pedir soporte de tu CPU en GitHub. No envía nada por sí solo."]
-            = "Copies the sensors state and the PM_Table dump to the clipboard, to request support for your CPU on GitHub. Nothing is sent automatically.",
+        ["Copia al portapapeles el estado de los sensores y lo que responde tu CPU, para pedir ayuda en GitHub. No envía nada por sí solo."]
+            = "Copies the sensors state and what your CPU answers to the clipboard, to ask for help on GitHub. Nothing is sent automatically.",
+        ["Sensores CPU (PawnIO)"] = "CPU sensors (PawnIO)",
+        ["Lee la temperatura por núcleo (MSR IA32_THERM_STATUS) y la potencia de paquete (RAPL) vía el driver firmado PawnIO. Es la única vía a temp/vatios de CPU en Intel: Intel no ofrece SDK de monitorización. Requiere PawnIO instalado (github.com/namazso/PawnIO)."]
+            = "Reads the per-core temperature (MSR IA32_THERM_STATUS) and the package power (RAPL) via the signed PawnIO driver. It is the only route to CPU temperature and watts on Intel: Intel offers no monitoring SDK. Requires PawnIO installed (github.com/namazso/PawnIO).",
+        ["Solo muestra el dato. Para leerlo en Intel, instala PawnIO y activa Diagnóstico → «Sensores CPU (PawnIO)». Colorea hacia rojo cerca del Tjmax."]
+            = "Only displays the value. To read it on Intel, install PawnIO and turn on Diagnostics → «CPU sensors (PawnIO)». Shades toward red near Tjmax.",
+        ["Ventilador vía PawnIO (experimental)"] = "Fan via PawnIO (experimental)",
+        ["Lee el % del ventilador desde el controlador embebido (EC) del portátil vía el driver firmado PawnIO, usando un mapa de registros por modelo tomado de NoteBook FanControl. Best-effort: si tu modelo no está en el mapa verás «—», y en un modelo no verificado el valor podría ser impreciso. Requiere PawnIO instalado."]
+            = "Reads the fan % from the laptop's embedded controller (EC) via the signed PawnIO driver, using a per-model register map taken from NoteBook FanControl. Best effort: if your model is not in the map you will see «—», and on an unverified model the value may be off. Requires PawnIO installed.",
+        ["Colorear barras"] = "Colour bars",
+        ["Por proceso"] = "By process",
+        ["Por núcleo"] = "By core",
+        ["Por proceso = quién usa cada núcleo (barra subdividida). Por núcleo = un color sólido por núcleo (casa con la gráfica y resalta el modo C0/combinada). Auto sigue a la gráfica principal (proceso en «Total», núcleo en las demás)."]
+            = "By process = who is using each core (subdivided bar). By core = one solid colour per core (matches the chart and makes the C0/combined mode stand out). Auto follows the main chart (process in «Total», core in the others).",
         ["(el helper no respondió; ¿está corriendo y con PawnIO activado?)"]
             = "(the helper did not answer; is it running with PawnIO enabled?)",
         ["¡Copiado al portapapeles!"] = "Copied to clipboard!",
@@ -383,12 +396,12 @@ internal static class LocStrings
         ["SidebarMonitor — nota sobre CPUs Intel"] = "SidebarMonitor — note about Intel CPUs",
         ["Tu CPU es Intel. A diferencia de AMD (que publica un SDK oficial firmado), Intel no ofrece una vía oficial y firmada para leer la temperatura y los vatios del procesador."]
             = "Your CPU is Intel. Unlike AMD (which publishes an official signed SDK), Intel does not offer an official, signed way to read the processor's temperature and watts.",
-        ["Esos sensores viven en registros del chip (MSR) a los que solo se llega con un driver a nivel de kernel (ring 0), como PawnIO. SidebarMonitor todavía no lo incluye, así que por ahora el detalle profundo de la CPU (temp/vatios/C0/boost por núcleo) no está disponible."]
-            = "Those sensors live in the chip's registers (MSR), reachable only with a kernel-level (ring 0) driver such as PawnIO. SidebarMonitor doesn't include one yet, so for now the deep CPU detail (temp/watts/C0/per-core boost) is unavailable.",
-        ["Lo que sí verás con normalidad: uso y frecuencia por núcleo (Windows PDH), procesos, red, discos y su temperatura, y la GPU — incluida temperatura/vatios si el driver de tu GPU (NVIDIA / AMD / Intel) los expone."]
-            = "What you will see normally: per-core usage and frequency (Windows PDH), processes, network, disks and their temperature, and the GPU — including temperature/watts if your GPU driver (NVIDIA / AMD / Intel) exposes them.",
-        ["El soporte de sensores Intel (vía ring0/PawnIO) está en la hoja de ruta. Cuando llegue, este mismo aviso te pedirá permiso para instalar ese componente."]
-            = "Intel sensor support (via ring0/PawnIO) is on the roadmap. When it arrives, this same notice will ask your permission to install that component.",
+        ["Esos sensores viven en registros del chip (MSR) a los que solo se llega con un driver a nivel de kernel (ring 0). SidebarMonitor los lee con PawnIO, un driver firmado que instalas tú aparte, si quieres."]
+            = "Those sensors live in the chip's registers (MSR), reachable only with a kernel-level (ring 0) driver. SidebarMonitor reads them through PawnIO, a signed driver you install separately, if you want it.",
+        ["Lo que verás sin instalar nada: uso y frecuencia por núcleo (Windows PDH), procesos, red, discos y su temperatura, y la GPU — incluida temperatura/vatios si el driver de tu GPU (NVIDIA / AMD / Intel) los expone."]
+            = "What you will see without installing anything: per-core usage and frequency (Windows PDH), processes, network, disks and their temperature, and the GPU — including temperature/watts if your GPU driver (NVIDIA / AMD / Intel) exposes them.",
+        ["Para tener temperatura y vatios: instala PawnIO (pawnio.eu) y activa Ajustes → Diagnóstico → «Sensores CPU (PawnIO)». Puedes hacerlo cuando quieras."]
+            = "To get temperature and watts: install PawnIO (pawnio.eu) and turn on Settings → Diagnostics → «CPU sensors (PawnIO)». You can do it at any time.",
         ["Entendido, continuar"] = "Got it, continue",
         ["No encuentro License.rtf empaquetada. Está en la instalación del SDK de AMD, normalmente en C:\\Program Files\\AMD\\RyzenMasterMonitoringSDK\\License.rtf."]
             = "I can't find a bundled License.rtf. It's in the AMD SDK installation, usually at C:\\Program Files\\AMD\\RyzenMasterMonitoringSDK\\License.rtf.",
