@@ -6,6 +6,8 @@ All notable changes to SidebarMonitor are documented here. The format is based o
 
 ## [Unreleased]
 
+## [1.5.17] — 2026-12-05
+
 ### Added
 
 - **The panel can be drawn on the CPU instead of the GPU** (Settings → Appearance → *Dibujar el panel
@@ -16,8 +18,11 @@ All notable changes to SidebarMonitor are documented here. The format is based o
   about 0.35% of a 16-thread CPU, measured. Off by default, since it costs more over Remote Desktop.
   There is no "integrated GPU" choice, on purpose: WPF is Direct3D 9 underneath and ignores the
   Windows per-app GPU preference that games honour, which was measured too (`GpuPreference=1` left
-  all of the panel's GPU time on the RTX). Plugging that screen into the integrated GPU is the only
-  way onto it.
+  all of the panel's GPU time on the RTX). DXVK was tried as well, translating WPF's Direct3D 9 to
+  Vulkan: it does run WPF, but frames rendered on the integrated GPU never reached a screen driven by
+  the RTX (the panel froze on its first frame), and pointed at the RTX it cost 27% more GPU time and
+  2.4x the memory of plain Direct3D 9. Plugging that screen into the integrated GPU is the only way
+  onto it.
 
 ## [1.5.16] — 2026-12-03
 
