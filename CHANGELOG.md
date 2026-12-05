@@ -6,6 +6,19 @@ All notable changes to SidebarMonitor are documented here. The format is based o
 
 ## [Unreleased]
 
+### Added
+
+- **The panel can be drawn on the CPU instead of the GPU** (Settings → Appearance → *Dibujar el panel
+  con*). WPF draws with the graphics card driving the panel's screen, and that card is shared: with a
+  local LLM holding the RTX at 96% and 15.4 of its 16 GB of VRAM, the panel updated visibly late while
+  the agent was still publishing fresh data every second and the UI used 0.14% of the CPU. Its frames
+  were queueing behind the model's work. In CPU mode the panel opens no GPU engines at all and costs
+  about 0.35% of a 16-thread CPU, measured. Off by default, since it costs more over Remote Desktop.
+  There is no "integrated GPU" choice, on purpose: WPF is Direct3D 9 underneath and ignores the
+  Windows per-app GPU preference that games honour, which was measured too (`GpuPreference=1` left
+  all of the panel's GPU time on the RTX). Plugging that screen into the integrated GPU is the only
+  way onto it.
+
 ## [1.5.16] — 2026-12-03
 
 ### Fixed

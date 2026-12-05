@@ -140,6 +140,9 @@ internal static class LocStrings
         ["Idioma"] = "Language",
         ["Idioma de la interfaz. Al cambiarlo se reinicia el panel."]
             = "Interface language. Changing it restarts the panel.",
+        ["Dibujar el panel con"] = "Draw the panel with",
+        ["«GPU» usa la gráfica de la pantalla donde está el panel. Si esa gráfica va saturada (un juego, un modelo de IA local), el panel se actualiza con retraso aunque los datos estén al día. «CPU» lo dibuja sin gráfica: no le afecta lo que haga la GPU y gasta muy poca CPU (algo más por escritorio remoto). La gráfica integrada no se puede elegir: WPF dibuja siempre con la de la pantalla. Al cambiarlo se reinicia el panel."]
+            = "'GPU' uses the graphics card driving the screen the panel is on. When that card is saturated (a game, a local AI model), the panel updates late even though its data is current. 'CPU' draws it without the graphics card: whatever the GPU is doing no longer affects it, and it costs very little CPU (a bit more over Remote Desktop). The integrated GPU cannot be chosen: WPF always draws with the screen's card. Changing it restarts the panel.",
         ["Automático"] = "Automatic",
         ["Español"] = "Spanish",
         ["English"] = "English",

@@ -46,6 +46,8 @@ internal static class Program
         if (args.Contains("--show-limits")) { cfg.ShowCpuLimits = true; cfg.Ephemeral = true; }
         if (args.Contains("--verbose")) { cfg.LogVerbose = true; cfg.Ephemeral = true; }
         if (args.Contains("--csv")) { cfg.LogCsv = true; cfg.Ephemeral = true; }
+        if (args.Contains("--cpu-render")) { cfg.RenderOnCpu = true; cfg.Ephemeral = true; }
+        if (args.Contains("--gpu-render")) { cfg.RenderOnCpu = false; cfg.Ephemeral = true; }
         if (ArgParse.Int(args, "--cpu-name=", -1) is var cn and >= 0) { cfg.CpuNameMode = cn; cfg.Ephemeral = true; }
         if (ArgParse.Int(args, "--gpu-name=", -1) is var gn and >= 0) { cfg.GpuNameMode = gn; cfg.Ephemeral = true; }
         // Alert thresholds, to fire a real alert on demand (e.g. --alert-gpu=30 on an idle GPU).
@@ -89,6 +91,11 @@ internal static class Program
 
         var monitors = Native.EnumerateMonitors();
         if (cfg.Monitor >= monitors.Count) cfg.Monitor = monitors.Count - 1;
+
+        // Must be decided before the first window renders; see UiConfig.RenderOnCpu for why it exists and
+        // why there is no integrated-GPU counterpart.
+        if (cfg.RenderOnCpu)
+            System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
 

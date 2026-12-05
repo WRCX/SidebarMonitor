@@ -23,6 +23,27 @@ public sealed class UiConfig
     /// "en" force it. Applied at startup by <see cref="Loc.Init"/>; changing it relaunches the UI.</summary>
     public string Language { get; set; } = "auto";
 
+    /// <summary>
+    /// Draw the panel on the CPU (WPF software rendering) instead of the GPU. Applied at startup, so
+    /// changing it relaunches the UI.
+    /// <para>
+    /// WPF renders with the GPU that drives the monitor the window is on, and that GPU is shared with
+    /// everything else. Under a saturated GPU (a local LLM measured at 96% of the RTX 3D engine with
+    /// 15.4 of 16 GB VRAM in use) the panel's frames queue behind the other work and it visibly lags,
+    /// although the agent is publishing fresh data every second and the UI barely uses any CPU. Drawing
+    /// on the CPU takes the panel out of that queue for a small CPU cost — larger over Remote Desktop,
+    /// which is why it is opt-in.
+    /// </para>
+    /// <para>
+    /// There is deliberately no "integrated GPU" choice. WPF is built on Direct3D 9, which renders on
+    /// the adapter driving the window's monitor and ignores the Windows per-app GPU preference that
+    /// games honour through DXGI: setting GpuPreference=1 (power saving) for SidebarMonitor.UI.exe and
+    /// relaunching left all of its GPU time on the RTX, measured with the GPU Engine counters. The only
+    /// ways onto the integrated GPU are plugging that monitor into it, or a non-WPF renderer.
+    /// </para>
+    /// </summary>
+    public bool RenderOnCpu { get; set; }
+
     /// <summary>Game FPS monitoring: the helper spawns Intel's PresentMon (ETW, no injection) to
     /// measure the foreground game's frametime, and the panel shows a GAME section. Off by default —
     /// running PresentMon has a small cost, so only gamers who want it pay it.</summary>

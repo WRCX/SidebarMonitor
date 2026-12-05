@@ -129,6 +129,17 @@ internal sealed class SettingsWindow : Window
                 _cfg.Save();
                 Restart.Relaunch();   // labels are built once at startup, so re-read them on a fresh launch
             }));
+        p.Children.Add(Choice(Loc.T("Dibujar el panel con"), Loc.T("«GPU» usa la gráfica de la pantalla donde está el panel. Si esa gráfica va saturada (un juego, un modelo de IA local), el panel se actualiza con retraso aunque los datos estén al día. «CPU» lo dibuja sin gráfica: no le afecta lo que haga la GPU y gasta muy poca CPU (algo más por escritorio remoto). La gráfica integrada no se puede elegir: WPF dibuja siempre con la de la pantalla. Al cambiarlo se reinicia el panel."),
+            [(Loc.T("GPU"), 0), (Loc.T("CPU"), 1)],
+            () => _cfg.RenderOnCpu ? 1 : 0,
+            v =>
+            {
+                bool cpu = v == 1;
+                if (cpu == _cfg.RenderOnCpu) return;
+                _cfg.RenderOnCpu = cpu;
+                _cfg.Save();
+                Restart.Relaunch();   // the render mode is fixed at startup
+            }));
         p.Children.Add(Choice(Loc.T("Tamaño de todas las gráficas"), Loc.T("Alto por defecto de las gráficas. Cada una puede sobreescribirlo abajo."),
             [(Loc.T("Pequeñas"), 100), (Loc.T("Medianas"), 150), (Loc.T("Grandes"), 200), (Loc.T("Enormes"), 300)],
             () => (int)Math.Round(_cfg.GraphScale * 100),
