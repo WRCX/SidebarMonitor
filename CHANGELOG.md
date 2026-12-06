@@ -6,6 +6,27 @@ All notable changes to SidebarMonitor are documented here. The format is based o
 
 ## [Unreleased]
 
+## [1.5.19] — 2026-12-06
+
+### Added
+
+- **The metrics export now carries everything the sidebar measures**, not only memory. Callers pick
+  the parts they want with `--sections=` (`--json`) or a `sections` list (the MCP's `get_metrics`).
+  The sections are:
+  - `cpu`: load, clocks, temperature, power, limits, throttling, fan, and per core the load, clock,
+    temperature, C0 and the processes running on it;
+  - `memory`: now with who holds the RAM, by process name and by page type;
+  - `gpus`: now with engines, temperature, power, clocks, fan and the processes on each GPU;
+  - `disks`;
+  - `network`: per adapter and per process;
+  - `cpuProcesses`;
+  - `frames`: the game's FPS and frame times;
+  - `battery`.
+
+  A `sources` block says which optional sources are live, which is why some fields are `null`. The MCP
+  gains a `get_cpu` shortcut. Schema version 1 is unchanged, since these are additions. Command lines
+  are still never exported.
+
 ## [1.5.18] — 2026-12-06
 
 ### Added
