@@ -66,6 +66,10 @@ if (-not $SkipPublish) {
     & dotnet publish (Join-Path $root 'src\SidebarMonitor.Agent\SidebarMonitor.Agent.csproj') `
         -c Release -r win-x64 -o $stage --nologo -v q @ver
     if ($LASTEXITCODE) { throw 'agent publish failed' }
+    # The metrics client (--json / --mcp for other programs, docs/export-json.md): AOT like the agent.
+    & dotnet publish (Join-Path $root 'src\SidebarMonitor.Client\SidebarMonitor.Client.csproj') `
+        -c Release -r win-x64 -o $stage --nologo -v q @ver
+    if ($LASTEXITCODE) { throw 'client publish failed' }
     & dotnet publish (Join-Path $root 'src\SidebarMonitor.Etw\SidebarMonitor.Etw.csproj') `
         -c Release -r win-x64 --self-contained true -o $stage --nologo -v q @ver
     if ($LASTEXITCODE) { throw 'helper publish failed' }

@@ -121,9 +121,11 @@
 
     <!-- Backstop, as SYSTEM: whatever survived the cooperative stop (a helper wedged mid-window, or
          another logged-in user's UI/agent — `taskkill /IM` as SYSTEM reaches every session, which an
-         impersonated action cannot) is force-killed before a single file is touched. -->
+         impersonated action cannot) is force-killed before a single file is touched. That includes
+         SidebarMonitor.Client.exe, which an MCP host (Goose, Claude) keeps running as its server and
+         which would otherwise hold its own file open through the upgrade. -->
     <SetProperty Action="SetForceStopStackCmd" Id="ForceStopStack"
-                 Value="&quot;cmd.exe&quot; /c taskkill /F /IM SidebarMonitor.UI.exe &amp; taskkill /F /IM SidebarMonitor.Agent.exe &amp; taskkill /F /IM SidebarMonitor.Etw.exe &amp; ping -n 2 127.0.0.1 >nul"
+                 Value="&quot;cmd.exe&quot; /c taskkill /F /IM SidebarMonitor.UI.exe &amp; taskkill /F /IM SidebarMonitor.Agent.exe &amp; taskkill /F /IM SidebarMonitor.Etw.exe &amp; taskkill /F /IM SidebarMonitor.Client.exe &amp; ping -n 2 127.0.0.1 >nul"
                  Before="ForceStopStack" Sequence="execute" />
     <CustomAction Id="ForceStopStack"
                   DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_X64"

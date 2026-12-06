@@ -22,6 +22,8 @@
     <ProjectReference Include="..\..\src\SidebarMonitor.Shared\SidebarMonitor.Shared.csproj" />
     <ProjectReference Include="..\..\src\SidebarMonitor.UI\SidebarMonitor.UI.csproj" />
     <ProjectReference Include="..\..\src\SidebarMonitor.Etw\SidebarMonitor.Etw.csproj" />
+    <ProjectReference Include="..\..\src\SidebarMonitor.Agent\SidebarMonitor.Agent.csproj" />
+    <ProjectReference Include="..\..\src\SidebarMonitor.Client\SidebarMonitor.Client.csproj" />
   </ItemGroup>
 
 </Project>

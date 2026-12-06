@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SidebarMonitor.Shared\SidebarMonitor.Shared.csproj" />
+    <InternalsVisibleTo Include="SidebarMonitor.Tests" />
   </ItemGroup>
 
   <!-- Native bridge to AMD's ADLX (GPU telemetry), built by native/AdlxShim/build.cmd (MSVC).

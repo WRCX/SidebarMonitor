@@ -123,6 +123,19 @@ Three cooperating processes, each chosen for a reason:
 
 WPF can't be AOT-compiled and the helper needs a different elevation manifest, so keeping them as separate processes is deliberate — the agent stays native and unelevated. The full design, measurements and every trap found along the way are in **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
 
+### Reading the metrics from your own tools
+
+Other programs on the same PC can read what the agent already measures. They don't need to measure
+it again. `SidebarMonitor.Client.exe --json` prints the following as JSON:
+
+- RAM, commit and the paging file;
+- each GPU's VRAM;
+- the processes holding RAM and GPU memory, with pid, start time, commit, working set and per-GPU VRAM.
+
+`SidebarMonitor.Client.exe --mcp` serves the same data as a read-only MCP server, for Goose, Claude
+or any other MCP client. The JSON schema is public and versioned. See
+**[docs/export-json.md](docs/export-json.md)**.
+
 ## FAQ
 
 **Does it really work with Memory Integrity / Core Isolation on?**

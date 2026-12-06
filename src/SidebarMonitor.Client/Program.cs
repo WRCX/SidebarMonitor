@@ -9,6 +9,20 @@ internal static class Program
 {
     private static int Main(string[] args)
     {
+        // Machine-readable modes for other programs (docs/export-json.md). They print nothing else.
+        if (args.Contains("--mcp")) return Mcp.Run();
+        if (args.Contains("--json"))
+        {
+            Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+            if (!Export.TryRead(out var snap, out var table, out string? err))
+            {
+                Console.Error.WriteLine(err);
+                return 2;
+            }
+            Console.Out.WriteLine(Export.ToJson(snap, table, new Export.Query(), indented: args.Contains("--pretty")));
+            return 0;
+        }
+
         Console.OutputEncoding = System.Text.Encoding.UTF8;
 
         var reader = SnapshotChannel.TryOpenReader(out string? error);

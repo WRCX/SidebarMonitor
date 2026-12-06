@@ -3,7 +3,8 @@ using System.Runtime.InteropServices;
 
 namespace SidebarMonitor.Agent;
 
-internal readonly record struct ProcSample(int Pid, string Name, long Cpu100Ns, int Threads, long WorkingSet, long PrivateWorkingSet);
+internal readonly record struct ProcSample(int Pid, string Name, long Cpu100Ns, int Threads, long WorkingSet, long PrivateWorkingSet,
+    long CreateTime, long PrivateCommit);
 
 /// <summary>
 /// One NtQuerySystemInformation call returns every process with its kernel+user times, so CPU
@@ -24,8 +25,9 @@ internal sealed class Processes : IDisposable
     // x64 offsets into SYSTEM_PROCESS_INFORMATION.
     // WorkingSetPrivateSize is Task Manager's "Memory" column: the working set minus pages shared with
     // other processes, so the per-process numbers add up instead of counting every DLL once per user.
-    private const int OffNextEntry = 0, OffThreadCount = 4, OffPrivateWorkingSet = 8, OffUserTime = 40, OffKernelTime = 48;
-    private const int OffImageNameLen = 56, OffImageNameBuf = 64, OffUniquePid = 80, OffWorkingSet = 144;
+    // PagefileUsage is the process's private commit (Task Manager's "Commit size"); CreateTime a FILETIME.
+    private const int OffNextEntry = 0, OffThreadCount = 4, OffPrivateWorkingSet = 8, OffCreateTime = 32, OffUserTime = 40, OffKernelTime = 48;
+    private const int OffImageNameLen = 56, OffImageNameBuf = 64, OffUniquePid = 80, OffWorkingSet = 144, OffPagefileUsage = 184;
 
     private readonly int _cores = Environment.ProcessorCount;
     private Dictionary<int, ProcSample> _previous = [];
@@ -40,6 +42,9 @@ internal sealed class Processes : IDisposable
     /// <summary>Process name for a pid from the last enumeration, or null. Used to name the top GPU
     /// process, whose pid comes from a different (GPU) counter.</summary>
     public string? NameFor(int pid) => _previous.TryGetValue(pid, out var p) ? p.Name : null;
+
+    /// <summary>Every process from the last enumeration, for the exported per-process table.</summary>
+    public IReadOnlyCollection<ProcSample> LastSample => _previous.Values;
 
     /// <summary>Every process's private working set from the last enumeration (the one <see cref="Top"/>
     /// just took), for the RAM breakdown. No second NtQuerySystemInformation call.</summary>
@@ -135,6 +140,8 @@ internal sealed class Processes : IDisposable
             int pid = (int)Marshal.ReadIntPtr(p, OffUniquePid);
             long ws = (long)Marshal.ReadIntPtr(p, OffWorkingSet);
             long privateWs = Marshal.ReadInt64(p, OffPrivateWorkingSet);
+            long created = Marshal.ReadInt64(p, OffCreateTime);
+            long commit = (long)Marshal.ReadIntPtr(p, OffPagefileUsage);
 
             short nameLen = Marshal.ReadInt16(p, OffImageNameLen);
             IntPtr namePtr = Marshal.ReadIntPtr(p, OffImageNameBuf);
@@ -142,12 +149,38 @@ internal sealed class Processes : IDisposable
                 ? Marshal.PtrToStringUni(namePtr, nameLen / 2)
                 : (pid == 0 ? "Idle" : "System");
 
-            result[pid] = new ProcSample(pid, name, user + kernel, threads, ws, privateWs);
+            result[pid] = new ProcSample(pid, name, user + kernel, threads, ws, privateWs, created, commit);
 
             if (next == 0) break;
             p += next;
         }
         return result;
+    }
+
+    /// <summary>
+    /// The paging files, summed: allocated size, in use and peak, in bytes, from
+    /// SystemPageFileInformation (unelevated). Each SYSTEM_PAGEFILE_INFORMATION counts pages:
+    /// NextEntryOffset, TotalSize, TotalInUse, PeakUsage (ULONGs), then the file name.
+    /// </summary>
+    public static unsafe (ulong Total, ulong Used, ulong Peak) PagefileBytes()
+    {
+        const int SystemPageFileInformation = 18;
+        byte* buf = stackalloc byte[4096];
+        if (NtQuerySystemInformation(SystemPageFileInformation, (IntPtr)buf, 4096, out uint len) != 0 || len == 0)
+            return (0, 0, 0);
+
+        ulong page = (ulong)Environment.SystemPageSize, total = 0, used = 0, peak = 0;
+        byte* p = buf;
+        for (int guard = 0; guard < 16; guard++)
+        {
+            uint next = *(uint*)p;
+            total += *(uint*)(p + 4) * page;
+            used += *(uint*)(p + 8) * page;
+            peak += *(uint*)(p + 12) * page;
+            if (next == 0 || p + next >= buf + len) break;
+            p += next;
+        }
+        return (total, used, peak);
     }
 
     public void Dispose()

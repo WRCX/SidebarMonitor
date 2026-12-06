@@ -70,6 +70,10 @@ internal static class Program
             return 1;
         }
 
+        // The per-process table for other programs (SidebarMonitor.Client --json / --mcp). We already
+        // hold the snapshot's single-writer mutex, so this one is ours too.
+        using var procWriter = ProcTableChannel.CreateWriter();
+
         using (writer)
         using (var pdh = new PdhQuery())
         using (var procs = new Processes())
@@ -114,6 +118,7 @@ internal static class Program
             bool forceNicRefresh = false;
 
             var snapshot = default(Snapshot);
+            var procTable = default(ProcTable);
 
             // Drive temps the elevated helper reads (SATA + NVMe via the storage stack), by
             // physical disk number. Updated from the ETW snapshot each tick; FillDisks uses it as
@@ -166,7 +171,13 @@ internal static class Program
                 forceNicRefresh = FillNics(ref snapshot, nics, ref prevNet, ref prevNetStamp);
 
                 // On skipped ticks the previous top list stays in the snapshot untouched.
-                if (ticks % procEvery == 0) FillProcs(ref snapshot, procs, groupProcs);
+                if (ticks % procEvery == 0)
+                {
+                    FillProcs(ref snapshot, procs, groupProcs);
+                    // Same enumeration, and the GPU memory FillGpus just read: no new sampling.
+                    FillProcTable(ref procTable, procs, gpuAdapters, snapshot.GpuCount);
+                    procWriter.Publish(procTable);
+                }
 
                 etw = MergeEtw(ref snapshot, etw, etwDiskTemps);
 
@@ -471,7 +482,7 @@ internal static class Program
     /// refreshed. The engine accumulators must still be zeroed every tick or FillEngines would sum onto
     /// stale values, so a skipped tick clears just those and leaves the vendor fields intact.
     /// </summary>
-    private static void FillGpus(ref Snapshot s, Nvml? nvml, Adlx? adlx, List<GpuAdapters.Adapter> adapters, PdhQuery pdh, Processes procs, bool readVendor)
+    internal static void FillGpus(ref Snapshot s, Nvml? nvml, Adlx? adlx, List<GpuAdapters.Adapter> adapters, PdhQuery pdh, Processes procs, bool readVendor)
     {
         if (adapters.Count == 0)
         {
@@ -608,6 +619,8 @@ internal static class Program
             byPid[gi][pid] = local ? p with { Local = p.Local + bytes } : p with { NonLocal = p.NonLocal + bytes };
         }
 
+        _lastGpuByPid = byPid;   // the exported per-process table reads it on the next process tick
+
         for (int i = 0; i < s.GpuCount; i++)
         {
             ref var g = ref s.Gpus[i];
@@ -641,6 +654,65 @@ internal static class Program
 
     /// <summary>One pid's GPU use on one adapter while FillEngines gathers it.</summary>
     private readonly record struct PidGpu(float Pct, ulong Local, ulong NonLocal);
+
+    /// <summary>The last tick's per-pid GPU use, one dictionary per GPU (indexed like s.Gpus).</summary>
+    private static Dictionary<int, PidGpu>[] _lastGpuByPid = [];
+
+    /// <summary>
+    /// Fills the per-process table other programs read (see <see cref="ProcTable"/>) from the process
+    /// enumeration FillProcs just used and the GPU memory FillEngines read this tick, one row per pid.
+    /// </summary>
+    internal static void FillProcTable(ref ProcTable t, Processes procs, List<GpuAdapters.Adapter> adapters, int gpuCount)
+    {
+        t.TimestampUtcTicks = DateTime.UtcNow.Ticks;
+        (t.PagefileTotal, t.PagefileUsed, t.PagefilePeak) = Processes.PagefileBytes();
+
+        t.GpuCount = Math.Min(gpuCount, SnapshotLayout.MaxGpus);
+        for (int i = 0; i < SnapshotLayout.MaxGpus; i++)
+            t.GpuLuids[i] = i < t.GpuCount && i < adapters.Count
+                ? ((ulong)(uint)adapters[i].LuidHigh << 32) | adapters[i].LuidLow
+                : 0;
+
+        var gpu = _lastGpuByPid;
+        int gpus = Math.Min(t.GpuCount, gpu.Length);
+        ulong GpuBytes(int pid)
+        {
+            ulong sum = 0;
+            for (int i = 0; i < gpus; i++)
+                if (gpu[i].TryGetValue(pid, out var p)) sum += p.Local + p.NonLocal;
+            return sum;
+        }
+
+        var all = procs.LastSample;
+        var byPid = new Dictionary<int, ProcSample>(all.Count);
+        var candidates = new List<ProcTableSelection.Candidate>(all.Count);
+        foreach (var p in all)
+        {
+            byPid[p.Pid] = p;
+            candidates.Add(new(p.Pid, (ulong)Math.Max(0, p.PrivateCommit), (ulong)Math.Max(0, p.WorkingSet), GpuBytes(p.Pid)));
+        }
+
+        var picked = ProcTableSelection.Select(candidates, ProcTableLayout.MaxRows);
+        t.TotalProcesses = all.Count;
+        t.RowCount = picked.Count;
+        for (int k = 0; k < picked.Count; k++)
+        {
+            var p = byPid[picked[k]];
+            ref var r = ref t.Rows[k];
+            NameField.Set(ref r.Name, 64, p.Name);
+            r.Pid = p.Pid;
+            r.StartUtcTicks = p.CreateTime > 0 ? DateTime.FromFileTimeUtc(p.CreateTime).Ticks : 0;
+            r.PrivateCommit = (ulong)Math.Max(0, p.PrivateCommit);
+            r.WorkingSet = (ulong)Math.Max(0, p.WorkingSet);
+            r.PrivateWorkingSet = (ulong)Math.Max(0, p.PrivateWorkingSet);
+            for (int i = 0; i < SnapshotLayout.MaxGpus; i++)
+            {
+                var g = i < gpus ? gpu[i].GetValueOrDefault(p.Pid) : default;
+                r.GpuLocal[i] = g.Local;
+                r.GpuNonLocal[i] = g.NonLocal;
+            }
+        }
+    }
 
     /// <summary>Which GPU (index into s.Gpus) a "GPU Engine" instance belongs to, matched by LUID.
     /// With no adapter list (fallback), everything folds into GPU 0. -1 = no match.</summary>
@@ -810,7 +882,7 @@ internal static class Program
         catch { return 0; }   // IPv6-only adapter, or no IPv4 properties
     }
 
-    private static void FillProcs(ref Snapshot s, Processes procs, bool group)
+    internal static void FillProcs(ref Snapshot s, Processes procs, bool group)
     {
         var top = procs.Top(SnapshotLayout.MaxProcs, group);
         for (int i = 0; i < top.Count; i++)

@@ -1,14 +1,26 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    Ships in the installer: the read-only bridge for other programs. the json switch prints the public
+    metrics JSON (docs/export-json.md), the mcp switch serves the same over MCP on stdio. Native AOT, so it
+    starts in milliseconds and carries no runtime of its own beyond the exe.
+  -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>SidebarMonitor.Client</RootNamespace>
     <AssemblyName>SidebarMonitor.Client</AssemblyName>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishAot>true</PublishAot>
+    <ApplicationIcon>..\..\assets\icon.ico</ApplicationIcon>
+    <AssemblyTitle>SidebarMonitor (cliente de métricas)</AssemblyTitle>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EventSourceSupport>false</EventSourceSupport>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\SidebarMonitor.Shared\SidebarMonitor.Shared.csproj" />
+    <InternalsVisibleTo Include="SidebarMonitor.Tests" />
   </ItemGroup>
 
 </Project>
