@@ -6,6 +6,24 @@ All notable changes to SidebarMonitor are documented here. The format is based o
 
 ## [Unreleased]
 
+## [1.5.18] — 2026-12-06
+
+### Added
+
+- **Other programs can read the metrics the agent already measures**, with no second sampler.
+  `SidebarMonitor.Client.exe` now ships in the installer (Native AOT, 2 MB):
+  - `--json` prints RAM, commit, the paging file, each GPU (kind, LUID, VRAM), and the processes
+    holding memory. Each process row carries its pid, start time (pids are reused), private commit,
+    working set and per-GPU local/non-local memory.
+  - `--mcp` serves the same over MCP on stdio, as four read-only tools.
+
+  Every process holding at least 32 MiB of GPU memory is listed, so a model server idling between
+  requests shows up whatever its RAM or CPU use. The rest of the table is the top 40 by commit and
+  the top 40 by working set. The agent fills the table from the process enumeration and GPU memory
+  counters it already reads, in a channel of its own: the sidebar's snapshot is unchanged and the
+  UI copies none of it. The JSON schema is public and versioned separately from the internal
+  layouts: see [docs/export-json.md](docs/export-json.md).
+
 ## [1.5.17] — 2026-12-05
 
 ### Added
