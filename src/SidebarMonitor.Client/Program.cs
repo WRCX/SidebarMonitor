@@ -14,12 +14,20 @@ internal static class Program
         if (args.Contains("--json"))
         {
             Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+            // --sections=cpu,memory,… picks the parts; all of them by default.
+            var sections = Export.Sections.All;
+            if (args.FirstOrDefault(a => a.StartsWith("--sections=", StringComparison.Ordinal)) is { } sa &&
+                !Export.TryParseSections(sa["--sections=".Length..].Split(','), out sections, out string? bad))
+            {
+                Console.Error.WriteLine($"unknown section '{bad}'; valid: {string.Join(", ", Export.SectionNames.Select(x => x.Name))}");
+                return 1;
+            }
             if (!Export.TryRead(out var snap, out var table, out string? err))
             {
                 Console.Error.WriteLine(err);
                 return 2;
             }
-            Console.Out.WriteLine(Export.ToJson(snap, table, new Export.Query(), indented: args.Contains("--pretty")));
+            Console.Out.WriteLine(Export.ToJson(snap, table, new Export.Query(sections), indented: args.Contains("--pretty")));
             return 0;
         }
 

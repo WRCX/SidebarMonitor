@@ -126,15 +126,20 @@ WPF can't be AOT-compiled and the helper needs a different elevation manifest, s
 ### Reading the metrics from your own tools
 
 Other programs on the same PC can read what the agent already measures. They don't need to measure
-it again. `SidebarMonitor.Client.exe --json` prints the following as JSON:
+it again. `SidebarMonitor.Client.exe --json` prints everything the sidebar shows, as JSON:
 
-- RAM, commit and the paging file;
-- each GPU's VRAM;
-- the processes holding RAM and GPU memory, with pid, start time, commit, working set and per-GPU VRAM.
+- CPU: load, clocks, temperature, power, limits, and each core;
+- memory and paging file;
+- GPUs: load, engines, VRAM, sensors;
+- disks and network;
+- the busiest processes;
+- per-pid RAM and VRAM;
+- a game's frame rate;
+- the battery.
 
-`SidebarMonitor.Client.exe --mcp` serves the same data as a read-only MCP server, for Goose, Claude
-or any other MCP client. The JSON schema is public and versioned. See
-**[docs/export-json.md](docs/export-json.md)**.
+`--sections=cpu,gpus,…` picks only the parts you need. `SidebarMonitor.Client.exe --mcp` serves the
+same data as a read-only MCP server, for Goose, Claude or any other MCP client. The JSON schema is
+public and versioned. See **[docs/export-json.md](docs/export-json.md)**.
 
 ## FAQ
 

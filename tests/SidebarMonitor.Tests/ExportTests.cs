@@ -169,12 +169,12 @@ public class ExportTests
     }
 
     [Fact]
-    public void Mcp_lists_four_read_only_tools()
+    public void Mcp_lists_only_read_only_tools()
     {
         using var doc = JsonDocument.Parse(Mcp.Handle("""{"jsonrpc":"2.0","id":"a","method":"tools/list"}""")!);
         var tools = doc.RootElement.GetProperty("result").GetProperty("tools");
 
-        Assert.Equal(["get_memory", "get_gpu_processes", "top_processes", "get_metrics"],
+        Assert.Equal(["get_memory", "get_gpu_processes", "top_processes", "get_cpu", "get_metrics"],
             tools.EnumerateArray().Select(t => t.GetProperty("name").GetString()));
         Assert.All(tools.EnumerateArray(), t => Assert.True(t.GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean()));
         Assert.Equal("a", doc.RootElement.GetProperty("id").GetString());
@@ -193,6 +193,107 @@ public class ExportTests
 
         using var badTool = JsonDocument.Parse(Mcp.Handle("""{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"kill_process"}}""")!);
         Assert.Equal(-32602, badTool.RootElement.GetProperty("error").GetProperty("code").GetInt32());
+
+        using var badSection = JsonDocument.Parse(Mcp.Handle("""{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"get_metrics","arguments":{"sections":["cpu","temps"]}}}""")!);
+        Assert.Contains("temps", badSection.RootElement.GetProperty("error").GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public void Sections_parse_by_name_and_default_to_everything()
+    {
+        Assert.True(Export.TryParseSections(["CPU", " disks", "cpuProcesses"], out var s, out _));
+        Assert.Equal(Export.Sections.Cpu | Export.Sections.Disks | Export.Sections.CpuProcesses, s);
+
+        Assert.True(Export.TryParseSections([], out s, out _));
+        Assert.Equal(Export.Sections.All, s);
+        Assert.True(Export.TryParseSections(["all"], out s, out _));
+        Assert.Equal(Export.Sections.All, s);
+
+        Assert.False(Export.TryParseSections(["cpu", "fans"], out _, out string? bad));
+        Assert.Equal("fans", bad);
+        // Every flag but All has a name, and every name is a top-level key the writer emits.
+        Assert.Equal(Export.Sections.All, Export.SectionNames.Aggregate(Export.Sections.None, (acc, x) => acc | x.Flag));
+    }
+
+    [Fact]
+    public void Only_the_requested_sections_are_written()
+    {
+        var (s, t) = Sample();
+        using var doc = JsonDocument.Parse(Export.ToJson(s, t, new Export.Query(Export.Sections.Cpu | Export.Sections.Battery), indented: false));
+        var root = doc.RootElement;
+
+        Assert.True(root.TryGetProperty("cpu", out _));
+        Assert.True(root.TryGetProperty("battery", out var battery));
+        Assert.Equal(JsonValueKind.Null, battery.ValueKind);   // a desktop: no battery
+        foreach (var other in (string[])["memory", "gpus", "disks", "network", "processes", "cpuProcesses", "frames"])
+            Assert.False(root.TryGetProperty(other, out _), other);
+        Assert.True(root.TryGetProperty("sources", out _));   // always: it says why fields are null
+    }
+
+    [Fact]
+    public void Every_section_is_written_and_unknown_sensors_are_null_not_zero()
+    {
+        var (s, t) = Sample();
+        NameField.Set(ref s.Cpu.Name, "AMD Ryzen 7 7800X3D 8-Core Processor ");
+        s.Cpu.CoreCount = 2;
+        s.Cpu.TempC = float.NaN;          // no helper
+        s.Cpu.PackagePowerW = float.NaN;
+        s.Cpu.TjMaxC = 0;                 // the AMD SDK's "unknown"
+        s.Cpu.BestCore = -1;
+        s.Cpu.CoreTempC[0] = float.NaN;
+        s.Cpu.CoreC0Pct[0] = -1;
+        s.Cpu.CoreUsagePct[1] = 55.56f;
+        s.Cpu.ThrottleFlags = 0b101;
+        s.Disks[0].TempC = float.NaN;
+        s.DiskCount = 1;
+        NameField.Set(ref s.Frame.App, "Game.exe");
+        s.Frame.FpsPresented = 143.96f;
+        s.Battery.Present = 1;
+        s.Battery.Pct = 80;
+        s.Battery.SecondsLeft = -1;
+
+        using var doc = JsonDocument.Parse(Export.ToJson(s, t, new Export.Query(), indented: false));
+        var root = doc.RootElement;
+        foreach (var (name, _) in Export.SectionNames) Assert.True(root.TryGetProperty(name, out _), name);
+
+        var cpu = root.GetProperty("cpu");
+        Assert.Equal("AMD Ryzen 7 7800X3D 8-Core Processor", cpu.GetProperty("name").GetString());
+        foreach (var n in (string[])["tempC", "packagePowerW", "tjMaxC", "bestCore"])
+            Assert.Equal(JsonValueKind.Null, cpu.GetProperty(n).ValueKind);
+        Assert.True(cpu.GetProperty("throttling").GetProperty("thermal").GetBoolean());
+        Assert.False(cpu.GetProperty("throttling").GetProperty("power").GetBoolean());
+        Assert.True(cpu.GetProperty("throttling").GetProperty("current").GetBoolean());
+        var cores = cpu.GetProperty("cores");
+        Assert.Equal(2, cores.GetArrayLength());
+        Assert.Equal(JsonValueKind.Null, cores[0].GetProperty("tempC").ValueKind);
+        Assert.Equal(JsonValueKind.Null, cores[0].GetProperty("c0Pct").ValueKind);
+        Assert.Equal(55.6, cores[1].GetProperty("usagePct").GetDouble());
+        Assert.Equal(0, cores[0].GetProperty("topProcesses").GetArrayLength());   // no helper: no owners
+
+        // The iGPU has no vendor telemetry: its sensor fields are null, its engines are still there.
+        var igpu = root.GetProperty("gpus")[1];
+        Assert.Equal(JsonValueKind.Null, igpu.GetProperty("tempC").ValueKind);
+        Assert.True(igpu.GetProperty("enginesPct").TryGetProperty("3d", out _));
+        Assert.Equal(JsonValueKind.Number, root.GetProperty("gpus")[0].GetProperty("tempC").ValueKind);
+
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("disks")[0].GetProperty("tempC").ValueKind);
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("network").GetProperty("processesByName").ValueKind);
+        Assert.Equal(144.0, root.GetProperty("frames").GetProperty("fpsPresented").GetDouble());
+        Assert.Equal(80.0, root.GetProperty("battery").GetProperty("pct").GetDouble());
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("battery").GetProperty("secondsLeft").ValueKind);
+    }
+
+    [Fact]
+    public void No_command_line_ever_leaves_the_machine()
+    {
+        // The helper's per-core detail carries command lines; the export must not.
+        var (s, t) = Sample();
+        s.EtwAvailable = true;
+        s.Cpu.CoreCount = 1;
+        NameField.Set(ref s.CoreDetail[0], "\"C:\\secret\\tool.exe\" --token=hunter2");
+        string json = Export.ToJson(s, t, new Export.Query(), indented: false);
+
+        Assert.DoesNotContain("hunter2", json);
     }
 }
 

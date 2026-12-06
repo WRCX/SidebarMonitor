@@ -76,10 +76,11 @@ internal static class Mcp
         w.WriteString("version", Export.ProducerVersion);
         w.WriteEndObject();
         w.WriteString("instructions",
-            "Read-only view of this Windows PC's memory, as SidebarMonitor measures it every second: RAM, commit, " +
-            "paging file, each GPU's VRAM, and which processes hold RAM and GPU memory. Byte figures are integers. " +
-            "A process is identified by pid together with startTime (pids are reused). Check 'stale': true means " +
-            "SidebarMonitor stopped publishing and the figures are old.");
+            "Read-only view of this Windows PC's hardware, as SidebarMonitor measures it every second: CPU, RAM, " +
+            "GPUs, disks, network, the busiest processes, a running game's frame rate and the battery. get_metrics " +
+            "takes a list of sections; the other tools are shortcuts. Byte figures are integers; null means not " +
+            "measured on this machine. A process is identified by pid together with startTime (pids are reused). " +
+            "'stale': true means SidebarMonitor stopped publishing and the figures are old.");
         w.WriteEndObject();
     }
 
@@ -116,10 +117,32 @@ internal static class Mcp
                 Int(p, "limit", "Maximum rows (1-128, default 20).", 1, 128);
             });
 
-        Tool(w, "get_metrics",
-            "Everything at once: the memory, GPUs and the whole published process table, in the same JSON " +
-            "'SidebarMonitor.Client --json' prints (schema sidebarmonitor.metrics v1).",
+        Tool(w, "get_cpu",
+            "The CPU: load, clocks, temperature, package power, limits and throttling, fan, and per core its load, " +
+            "clock, temperature and which processes run on it; plus the busiest processes by CPU.",
             _ => { });
+
+        Tool(w, "get_metrics",
+            "Any of SidebarMonitor's metrics, in the JSON 'SidebarMonitor.Client --json' prints (schema " +
+            "sidebarmonitor.metrics v1). Pick sections to keep the answer small; all of them by default.",
+            p =>
+            {
+                p.WriteStartObject("sections");
+                p.WriteString("type", "array");
+                p.WriteStartObject("items");
+                p.WriteString("type", "string");
+                p.WriteStartArray("enum");
+                foreach (var (n, _) in Export.SectionNames) p.WriteStringValue(n);
+                p.WriteEndArray();
+                p.WriteEndObject();
+                p.WriteString("description",
+                    "cpu: load, clocks, temps, power, limits, per core. memory: RAM, commit, paging file, who holds the RAM. " +
+                    "gpus: load, engines, VRAM, temp, power, clocks, who uses each GPU. disks: throughput, activity, temps, volumes. " +
+                    "network: per adapter and per process throughput. processes: per-pid RAM and GPU memory. " +
+                    "cpuProcesses: the busiest processes by CPU. frames: the foreground game's FPS and frame times. " +
+                    "battery: charge, rate and time left (null on a desktop).");
+                p.WriteEndObject();
+            });
 
         w.WriteEndArray();
         w.WriteEndObject();
@@ -165,12 +188,24 @@ internal static class Mcp
         if (args.ValueKind == JsonValueKind.Object && args.TryGetProperty("limit", out var l) && l.TryGetInt32(out int li))
             limit = Math.Clamp(li, 1, Shared.ProcTableLayout.MaxRows);
 
+        // get_metrics: the sections the caller asked for, all of them by default.
+        var sections = Export.Sections.All;
+        if (name == "get_metrics" && args.ValueKind == JsonValueKind.Object && args.TryGetProperty("sections", out var sa))
+        {
+            if (sa.ValueKind != JsonValueKind.Array || sa.EnumerateArray().Any(e => e.ValueKind != JsonValueKind.String))
+                return Error(id, -32602, "sections must be an array of section names");
+            if (!Export.TryParseSections(sa.EnumerateArray().Select(e => e.GetString()!), out sections, out string? bad))
+                return Error(id, -32602, $"unknown section '{bad}'; valid: {string.Join(", ", Export.SectionNames.Select(x => x.Name))}");
+        }
+
+        const Export.Sections GpuAndTable = Export.Sections.Gpus | Export.Sections.Processes;
         Export.Query? q = name switch
         {
-            "get_memory" => new Export.Query(Processes: false),
-            "get_gpu_processes" => new Export.Query(Memory: false, SortBy: Export.Sort.Gpu, GpuOnly: true, Limit: limit),
-            "top_processes" => new Export.Query(Memory: false, SortBy: ParseSort(args), Limit: limit),
-            "get_metrics" => new Export.Query(),
+            "get_memory" => new Export.Query(Export.Sections.Memory | Export.Sections.Gpus),
+            "get_cpu" => new Export.Query(Export.Sections.Cpu | Export.Sections.CpuProcesses),
+            "get_gpu_processes" => new Export.Query(GpuAndTable, SortBy: Export.Sort.Gpu, GpuOnly: true, Limit: limit),
+            "top_processes" => new Export.Query(GpuAndTable, SortBy: ParseSort(args), Limit: limit),
+            "get_metrics" => new Export.Query(sections),
             _ => null,
         };
         if (q is null) return Error(id, -32602, "unknown tool: " + name);
