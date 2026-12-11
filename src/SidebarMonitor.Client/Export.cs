@@ -163,6 +163,7 @@ internal static class Export
         w.WriteStartObject("cpu");
         w.WriteString("name", NameField.Get(ref c.Name).Trim());
         Num(w, "usagePct", c.TotalUsagePct);
+        Num(w, "busyPct", c.TotalBusyPct);
         w.WriteStartObject("clockMhz");
         Num(w, "best", c.FreqBestMhz, 0);
         Num(w, "mean", c.FreqMeanMhz, 0);
@@ -194,6 +195,7 @@ internal static class Export
             w.WriteStartObject();
             w.WriteNumber("index", i);
             Num(w, "usagePct", c.CoreUsagePct[i]);
+            Num(w, "busyPct", c.CoreBusyPct[i]);
             Num(w, "clockMhz", c.CoreFreqMhz[i], 0);
             Num(w, "tempC", c.CoreTempC[i]);
             if (c.CoreC0Pct[i] >= 0 && float.IsFinite(c.CoreC0Pct[i])) Num(w, "c0Pct", c.CoreC0Pct[i]); else w.WriteNull("c0Pct");

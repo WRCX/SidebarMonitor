@@ -404,7 +404,9 @@ internal static class Program
     private static void FillCpu(ref CpuInfo cpu, PdhQuery pdh)
     {
         NameField.Set(ref cpu.Name, CpuNameString);
-        cpu.TotalUsagePct = Clamp100(pdh.CpuTotalPct);
+        // Both usages (issue #4): Utility as Task Manager shows it, and busy time; the UI picks.
+        cpu.TotalUsagePct = pdh.CpuTotalPct;
+        cpu.TotalBusyPct = pdh.CpuBusyPct;
         cpu.FreqBestMhz = (float)pdh.CpuFrequencyMhz(CpuFreqMode.Best);
         cpu.FreqMeanMhz = (float)pdh.CpuFrequencyMhz(CpuFreqMode.Mean);
         cpu.FreqMedianMhz = (float)pdh.CpuFrequencyMhz(CpuFreqMode.Median);
@@ -422,13 +424,18 @@ internal static class Program
         cpu.FanPct = float.NaN;   // filled by the helper (EC via PawnIO, or HP WMI); "—" until then
         cpu.FanRpm = float.NaN;   // filled by the helper (HP WMI); NaN → no rpm source
 
+        // Busy time per core, matched by instance name (it is a counter of its own).
+        var busy = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var b in pdh.CpuPerCoreBusy()) busy[b.Instance] = b.Value;
         int n = 0;
         foreach (var s in pdh.CpuPerCore())
         {
             // Instances are "<group>,<core>" plus the "_Total" aggregates, which we skip.
             if (s.Instance.Contains("_Total", StringComparison.Ordinal)) continue;
             if (n >= SnapshotLayout.MaxCores) break;
-            cpu.CoreUsagePct[n++] = Clamp100(s.Value);
+            cpu.CoreUsagePct[n] = CpuUsageMath.ClampPct(s.Value);
+            cpu.CoreBusyPct[n] = busy.TryGetValue(s.Instance, out double bv) ? CpuUsageMath.BusyPct(bv, s.Value) : cpu.CoreUsagePct[n];
+            n++;
         }
         cpu.CoreCount = n;
 
@@ -446,15 +453,6 @@ internal static class Program
         // Per-core temp and C0 residency come from the AMD SDK in MergeEtw; sentinel until mapped in.
         for (int i = 0; i < SnapshotLayout.MaxCores; i++) { cpu.CoreTempC[i] = float.NaN; cpu.CoreC0Pct[i] = -1f; }
     }
-
-    /// <summary>
-    /// "% Processor Utility" is measured against the nominal frequency, so a boosting core
-    /// legitimately reports 105 %. PDH does not cap it — clearing PDH_FMT_NOCAP100 changes
-    /// nothing, verified. A usage bar cannot be more than full, so we clamp it ourselves.
-    /// The real clock still comes through untouched via "% Processor Performance".
-    /// </summary>
-    private static float Clamp100(double v) =>
-        double.IsNaN(v) ? float.NaN : (float)Math.Clamp(v, 0, 100);
 
     private static void FillMem(ref MemInfo mem, PdhQuery pdh)
     {
@@ -786,7 +784,7 @@ internal static class Program
             d.ReadBytesPerSec = read[i].Value;
             d.WriteBytesPerSec = i < write.Count ? write[i].Value : 0;
             d.QueueLength = i < queue.Count ? queue[i].Value : 0;
-            d.ActivePct = i < idle.Count ? Clamp100(100.0 - idle[i].Value) : float.NaN;
+            d.ActivePct = i < idle.Count ? CpuUsageMath.ClampPct(100.0 - idle[i].Value) : float.NaN;
 
             int space = instance.IndexOf(' ');
             string head = space < 0 ? instance : instance[..space];

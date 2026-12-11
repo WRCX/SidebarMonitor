@@ -50,7 +50,7 @@ internal sealed class PdhQuery : IDisposable
     }
 
     private readonly IntPtr _query;
-    private readonly IntPtr _cpuTotal, _cpuPerf, _cpuPerfPerCore, _cpuFreq, _cpuPerCore;
+    private readonly IntPtr _cpuTime, _cpuTimePerCore, _cpuTotal, _cpuPerf, _cpuPerfPerCore, _cpuFreq, _cpuPerCore;
     private readonly IntPtr _committed;
     private readonly IntPtr _poolNonpaged, _poolPagedResident, _driverResident, _kernelCodeResident, _cacheResident, _modified;
     private readonly IntPtr _diskRead, _diskWrite, _diskQueue, _diskIdle;
@@ -61,7 +61,13 @@ internal sealed class PdhQuery : IDisposable
         uint rc = PdhOpenQueryW(null, IntPtr.Zero, out _query);
         if (rc != 0) throw new InvalidOperationException($"PdhOpenQuery fallo: 0x{rc:X8}");
 
-        // % Processor Utility, not % Processor Time: the latter undercounts under turbo.
+        // Two usages, both published (issue #4; the UI shows the one chosen in Settings):
+        // "% Processor Utility" — Task Manager's figure on Windows 10/11, the default — and
+        // "% Processor Time", plain busy time (HWiNFO's). Utility is busy time × clock/nominal, so
+        // it runs past 100 under turbo and on Intel hybrid parts reaches the cap with a partial
+        // load. See CpuUsageMath. "% Processor Performance" is the clock ratio for the GHz readouts.
+        _cpuTime = Add(@"\Processor Information(_Total)\% Processor Time");
+        _cpuTimePerCore = Add(@"\Processor Information(*)\% Processor Time");
         _cpuTotal = Add(@"\Processor Information(_Total)\% Processor Utility");
         _cpuPerf = Add(@"\Processor Information(_Total)\% Processor Performance");
         _cpuPerfPerCore = Add(@"\Processor Information(*)\% Processor Performance");
@@ -119,8 +125,10 @@ internal sealed class PdhQuery : IDisposable
     private List<InstanceSample>? _perfPerCore;
     private List<InstanceSample> PerfPerCore() => _perfPerCore ??= Array(_cpuPerfPerCore);
 
-    /// <summary>Capped at 100: a usage bar cannot be more than full.</summary>
-    public double CpuTotalPct => Scalar(_cpuTotal);
+    /// <summary>Total usage as Task Manager shows it (Utility, capped at 100). NaN when neither counter read.</summary>
+    public float CpuTotalPct => CpuUsageMath.UtilityPct(Scalar(_cpuTotal), Scalar(_cpuTime));
+    /// <summary>Total busy time (HWiNFO's "Total CPU Usage"). NaN when neither counter read.</summary>
+    public float CpuBusyPct => CpuUsageMath.BusyPct(Scalar(_cpuTime), Scalar(_cpuTotal));
 
     public double CommittedBytes => Scalar(_committed);
 
@@ -177,7 +185,10 @@ internal sealed class PdhQuery : IDisposable
         return double.IsNaN(perf) ? double.NaN : nominal * perf / 100.0;
     }
 
+    /// <summary>Per-core "% Processor Utility" (Task Manager's per-core figure).</summary>
     public List<InstanceSample> CpuPerCore() => Array(_cpuPerCore);
+    /// <summary>Per-core "% Processor Time" (busy time); empty where the counter did not register.</summary>
+    public List<InstanceSample> CpuPerCoreBusy() => Array(_cpuTimePerCore);
     /// <summary>Per-core "% Processor Performance"; × nominal / 100 gives each core's clock.</summary>
     public List<InstanceSample> CpuPerCorePerf() => PerfPerCore();
     public List<InstanceSample> DiskRead() => Array(_diskRead);

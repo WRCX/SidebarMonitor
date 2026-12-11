@@ -24,6 +24,7 @@ internal static class Program
         }
 
         var cfg = UiConfig.Load();
+        CpuUse.Busy = cfg.CpuUsageBusy;
 
         // Language: config preference ("auto"/"es"/"en"), with a --lang= override for QA/screenshots.
         string? langArg = args.FirstOrDefault(a => a.StartsWith("--lang="))?["--lang=".Length..];

@@ -87,10 +87,13 @@ internal static class Pdh
         uint rc = PdhOpenQueryW(null, IntPtr.Zero, out IntPtr q);
         if (rc != 0) { Console.WriteLine($"  PdhOpenQuery fallo: 0x{rc:X8}"); return; }
 
-        // % Processor Utility, not % Processor Time: the latter undercounts with turbo/boost.
+        // Both usages side by side (issue #4): Utility, Task Manager's and the app's default, and
+        // busy time ("% Processor Time", HWiNFO's), the app's other choice. On Intel hybrid parts
+        // Utility reaches its 100 % cap under a partial load; seeing both shows by how much.
+        Add(q, @"\Processor Information(_Total)\% Processor Time", out IntPtr cTime);
         Add(q, @"\Processor Information(_Total)\% Processor Utility", out IntPtr cUtil);
         Add(q, @"\Processor Information(_Total)\% Processor Performance", out IntPtr cPerf);
-        Add(q, @"\Processor Information(*)\% Processor Utility", out IntPtr cPerCore);
+        Add(q, @"\Processor Information(*)\% Processor Time", out IntPtr cTimePerCore);
         Add(q, @"\Memory\Committed Bytes", out IntPtr cCommitted);
         Add(q, @"\PhysicalDisk(_Total)\Disk Read Bytes/sec", out IntPtr cDiskR);
         Add(q, @"\PhysicalDisk(_Total)\Disk Write Bytes/sec", out IntPtr cDiskW);
@@ -105,7 +108,8 @@ internal static class Pdh
 
         Console.WriteLine($"  PdhCollectQueryData (todos los contadores de golpe): {sw.Elapsed.TotalMicroseconds:F0} us");
         Console.WriteLine();
-        Console.WriteLine($"  CPU total .......... {Read(cUtil):F1} %   (% Processor Utility)");
+        Console.WriteLine($"  CPU total .......... {Read(cTime):F1} %   (% Processor Time, tiempo ocupado)");
+        Console.WriteLine($"  CPU utility ........ {Read(cUtil):F1} %   (% Processor Utility, como el Administrador de tareas)");
 
         double perf = Read(cPerf);
         Console.WriteLine($"  Rendimiento ........ {perf:F1} %   -> ~{4.2 * perf / 100.0:F2} GHz sobre una base de 4.2 GHz");
@@ -114,10 +118,10 @@ internal static class Pdh
         Console.WriteLine($"  Disco escritura .... {Read(cDiskW) / 1024.0 / 1024:F2} MiB/s");
         Console.WriteLine($"  Cola de disco ...... {Read(cDiskQ):F2}");
 
-        // Wildcard instance expansion: one counter, N cores.
-        var cores = ReadArray(cPerCore);
+        // Wildcard instance expansion: one counter, N cores (busy time per core).
+        var cores = ReadArray(cTimePerCore);
         Console.WriteLine();
-        Console.WriteLine($"  Por core ({cores.Count} instancias, incluye _Total):");
+        Console.WriteLine($"  Por core (% Processor Time, {cores.Count} instancias, incluye _Total):");
         foreach (var (name, v) in cores.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
             Console.WriteLine($"    {name,-10} {v,6:F1} %");
 

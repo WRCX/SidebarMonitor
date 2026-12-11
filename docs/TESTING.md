@@ -7,11 +7,11 @@ layout, parsing, thresholds), a **thin layer of integration tests** on the proce
 e2e set driven by the debug hooks that already exist** (`Client --freshness`, `UI --shot/--frames`,
 `msiexec`). Don't chase coverage of the sensor plumbing — cover its *graceful degradation* instead.
 
-Status: **bootstrapped.** `tests/SidebarMonitor.Tests` (xUnit) exists with **39 passing unit tests**
-covering `Updater` (IsNewer / TryParseTag / IsTrustedGitHubUrl / Format — incl. the host-confusion
-cases), `ArgParse.Int`, `NameField` (UTF-8 roundtrip / truncation / NUL bound), and `SeqLock`
-(roundtrip / version + signature rejection / single-writer). CI runs `--filter Category=Unit` on every
-push. The rest of this plan is the roadmap for the remaining coverage, in priority order.
+Status: **bootstrapped** — and grown well past it. `tests/SidebarMonitor.Tests` (xUnit) now carries
+**200+ unit cases**: the bootstrap set (`Updater` — IsNewer / TryParseTag / IsTrustedGitHubUrl /
+Format — incl. the host-confusion cases, `ArgParse.Int`, `NameField`, `SeqLock`) plus everything
+added since (`ChartMath`, `CoreClocks`, `CpuUsageMath`, …). CI runs `--filter Category=Unit` on
+every push. The rest of this plan is the roadmap for the remaining coverage, in priority order.
 
 ---
 
@@ -56,8 +56,9 @@ push. The rest of this plan is the roadmap for the remaining coverage, in priori
 | **`DiskInventory.Short`** | decimal TB/GB (`12 TB → 12.0T`, not 10.9T). |
 
 ### Agent (the pure bits)
-- NIC-wrap clamp (`now<prev → 0`); PDH `% Processor Utility` clamp to `[0,100]`; the best/second-core
-  argmax from a `corePeak[]`; the freshness percentile math (extract it, §4).
+- NIC-wrap clamp (`now<prev → 0`); `CpuUsageMath.UtilityPct`/`BusyPct`/`ClampPct` — each figure
+  from its counter, the other as fallback, clamp `[0,100]`, NaN policy (issue #4, `CpuUsageTests`); the
+  best/second-core argmax from a `corePeak[]`; the freshness percentile math (extract it, §4).
 
 ---
 

@@ -200,6 +200,11 @@ internal static class LocStrings
         ["Al final"] = "At the end",
         ["Fuera"] = "Outside",
         ["Barra por núcleo"] = "Per-core bar",
+        ["Uso de CPU"] = "CPU usage",
+        ["Administrador de tareas = «Utilidad»: el trabajo hecho respecto a la frecuencia nominal; en los Intel híbridos (Core Ultra) llega al 100 % con carga parcial. Tiempo ocupado = el % del tiempo que la CPU no está libre, como HWiNFO; nunca se satura."]
+            = "Task Manager = \"Utility\": work done relative to the nominal frequency; on Intel hybrid CPUs (Core Ultra) it reaches 100 % under a partial load. Busy time = the % of time the CPU is not idle, like HWiNFO; it never saturates.",
+        ["Administrador de tareas"] = "Task Manager",
+        ["Tiempo ocupado"] = "Busy time",
         ["Qué mide la barra: Uso (%Util), residencia C0 (despierto), ambas superpuestas, o uso + marca de C0. Funciona igual con cualquier gráfica principal."]
             = "What the bar measures: usage (%Util), C0 residency (awake), both overlaid, or usage + C0 tick. Works the same with any main graph.",
         ["Uso"] = "Usage",

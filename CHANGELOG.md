@@ -6,6 +6,24 @@ All notable changes to SidebarMonitor are documented here. The format is based o
 
 ## [Unreleased]
 
+## [1.5.20] — 2026-12-11
+
+### Added
+
+- **Settings › CPU › «CPU usage»: Task Manager or busy time** (#4). The default stays as before:
+  "% Processor Utility", the figure Task Manager shows. The other choice is busy time
+  ("% Processor Time", HWiNFO's "Total CPU Usage").
+  - **Why:** on Intel hybrid CPUs (Core Ultra / Arrow Lake), Utility reaches its 100 % cap under a
+    partial load. The graph then sat at the top.
+  - **Busy time never saturates.** The choice applies to the number, the graphs, the per-core bars
+    and grid, and the CSV log.
+  - The metrics export (`--json`, MCP) now carries both figures, as `usagePct` and `busyPct`.
+
+### Changed
+
+- The snapshot contract is now version 31: the busy-time fields were added. Agent and UI update
+  together, as always.
+
 ## [1.5.19] — 2026-12-06
 
 ### Added

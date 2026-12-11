@@ -310,6 +310,9 @@ internal sealed class SettingsWindow : Window
             [(Loc.T("Fijo 0-100"), 0), (Loc.T("Autoescala"), 1)], () => _cfg.CpuGridAutoScale ? 1 : 0,
             v => { _cfg.CpuGridAutoScale = v == 1; _host.ApplyLive("cpugridaxis"); }));
 
+        p.Children.Add(Choice(Loc.T("Uso de CPU"), Loc.T("Administrador de tareas = «Utilidad»: el trabajo hecho respecto a la frecuencia nominal; en los Intel híbridos (Core Ultra) llega al 100 % con carga parcial. Tiempo ocupado = el % del tiempo que la CPU no está libre, como HWiNFO; nunca se satura."),
+            [(Loc.T("Administrador de tareas"), 0), (Loc.T("Tiempo ocupado"), 1)], () => _cfg.CpuUsageBusy ? 1 : 0,
+            v => { _cfg.CpuUsageBusy = v == 1; CpuUse.Busy = v == 1; _host.ApplyLive("cpugraph"); }));
         p.Children.Add(Choice(Loc.T("Frecuencia mostrada (GHz)"), Loc.T("Qué agregado del reloj por núcleo se muestra arriba."),
             [(Loc.T("Mejor"), 0), (Loc.T("Media"), 1), (Loc.T("Mediana"), 2)], () => _cfg.CpuFreqMode,
             v => { _cfg.CpuFreqMode = v; _host.ApplyLive("freqcaption"); }));

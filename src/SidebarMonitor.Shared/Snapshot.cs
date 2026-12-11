@@ -10,7 +10,7 @@ public static class SnapshotLayout
     public const uint Signature = 0x4E4D4253;
 
     /// <summary>Bump on any layout change. The reader refuses anything it does not know.</summary>
-    public const uint Version = 30;   // 30: the RAM's smaller processes and shared pages named
+    public const uint Version = 31;   // 31: busy-time CPU usage beside Utility (issue #4)
 
     /// <summary>
     /// Local\, not Global\. Creating a Global\ kernel object requires SeCreateGlobalPrivilege,
@@ -117,7 +117,14 @@ public struct CpuInfo
     /// FanPct path finds nothing there); the UI prefers RPM over the FanPct duty when present.</summary>
     public float FanRpm;
 
+    /// <summary>Per-logical-core usage as Task Manager shows it ("% Processor Utility", capped at 100).</summary>
     public CoreUsageArray CoreUsagePct;
+
+    /// <summary>Busy time ("% Processor Time", HWiNFO's "Total CPU Usage"), total and per core. Utility
+    /// (TotalUsagePct) is busy time × clock/nominal: on Intel hybrid parts it reaches its 100 % cap with
+    /// a partial load (issue #4), so the UI can show this instead (Settings › CPU).</summary>
+    public float TotalBusyPct;
+    public CoreUsageArray CoreBusyPct;
 }
 
 [StructLayout(LayoutKind.Sequential)]

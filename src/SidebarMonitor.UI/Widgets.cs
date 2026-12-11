@@ -784,9 +784,9 @@ internal sealed class CoreSparkline : FrameworkElement
         // chart and put "NaN %" on the axis until it scrolled out.
         for (int c = 0; c < n; c++)
             _cores[c][_count] = ChartMath.HoldIfMissing(
-                s.Cpu.CoreUsagePct[c], _count > 0 ? _cores[c][_count - 1] : 0f);
+                CpuUse.Core(ref s.Cpu, c), _count > 0 ? _cores[c][_count - 1] : 0f);
         _total[_count] = ChartMath.HoldIfMissing(
-            s.Cpu.TotalUsagePct, _count > 0 ? _total[_count - 1] : 0f);
+            CpuUse.Total(ref s.Cpu), _count > 0 ? _total[_count - 1] : 0f);
         _count++;
         InvalidateVisual();
     }

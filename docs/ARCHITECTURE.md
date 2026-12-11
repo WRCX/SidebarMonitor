@@ -176,14 +176,17 @@ o `dwReadingID`; para mostrar, `szLabelUserUTF8`.
 (`\Información del procesador\...`). Hay que usar `PdhAddEnglishCounterW`, que acepta los
 nombres en inglés en cualquier idioma.
 
-**4. Usar `% Processor Utility`, no `% Processor Time`**, que subcuenta con turbo/boost. Para
-la frecuencia real: `% Processor Performance` × frecuencia nominal.
+**4. Se publican los dos usos: `% Processor Utility` (por defecto) y `% Processor Time`.**
+Utility es lo que enseña el Administrador de tareas de Windows 10/11: tiempo ocupado × frecuencia
+real/nominal, así que no subcuenta con turbo (en un 7800X3D marca ≈ 1,3 × Time). En los Intel
+híbridos (Core Ultra / Arrow Lake) llega a su tope de 100 % con carga parcial y la gráfica se queda
+arriba (issue #4). `% Processor Time` es el tiempo ocupado puro (0..100, el «Total CPU Usage» de
+HWiNFO) y va en `TotalBusyPct`/`CoreBusyPct`; la UI enseña uno u otro según Ajustes › CPU › «Uso
+de CPU» (`CpuUse`). Para la frecuencia real: `% Processor Performance` × frecuencia nominal.
 
-**5. `% Processor Utility` pasa de 100 y PDH no lo capa.** Se mide contra la frecuencia
-nominal, así que un core en turbo reporta 105 % legítimamente. Quitar `PDH_FMT_NOCAP100` **no
-cambia nada** (comprobado). Una barra de uso no puede estar más que llena: el agente hace el
-`Clamp(0,100)`. Cuidado de no capar `% Processor Performance`, que es justo donde el turbo
-tiene que verse.
+**5. PDH no capa los porcentajes** (quitar `PDH_FMT_NOCAP100` **no cambia nada**, comprobado). El
+agente hace el `Clamp(0,100)` del uso en `CpuUsageMath.ClampPct`. Cuidado de no capar
+`% Processor Performance`, que es justo donde el turbo tiene que verse.
 
 ## La ventana: verificado en Windows 11 25H2 (build 26200)
 

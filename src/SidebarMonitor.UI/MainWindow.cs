@@ -386,12 +386,13 @@ internal sealed partial class MainWindow : AppBarWindow
 
         float freq = _cfg.CpuFreqMode switch { 1 => c.FreqMeanMhz, 2 => c.FreqMedianMhz, _ => c.FreqBestMhz };
         string ghz = float.IsNaN(freq) ? "" : string.Create(ci, $" {freq / 1000:F2}GHz");
-        Find("cpu").SetSummary(string.Create(ci, $"{c.TotalUsagePct,3:F0}%{ghz}{W(c.PackagePowerW)}"));
+        float usage = CpuUse.Total(ref c);
+        Find("cpu").SetSummary(string.Create(ci, $"{usage,3:F0}%{ghz}{W(c.PackagePowerW)}"));
         // Stays live while folded too (like GPU): the graph keeps accumulating so it's already
         // populated when opened. Skipped only when hidden outright or not due this tick.
         if (SectionDue("cpu") && Find("cpu").Visibility == Visibility.Visible)
         {
-            _cpuPct.Text = string.Create(ci, $"{c.TotalUsagePct:F0} %");
+            _cpuPct.Text = string.Create(ci, $"{usage:F0} %");
             _cpuFreq.Text = float.IsNaN(freq) ? "—" : string.Create(ci, $"{freq / 1000:F2}");
             _cpuWatts.Text = float.IsNaN(c.PackagePowerW) ? "—" : string.Create(ci, $"{c.PackagePowerW:F1}");
             _cpuTemp.Text = float.IsNaN(c.TempC) ? "—" : string.Create(ci, $"{c.TempC:F1}");
@@ -484,7 +485,7 @@ internal sealed partial class MainWindow : AppBarWindow
                         && _coreRows.ColorFor(NameField.Get(ref s.Procs[0].Name)) is SolidColorBrush top
                         ? top.Color
                         : Theme.SeriesCpu);
-                    _cpuSpark.Push(c.TotalUsagePct);
+                    _cpuSpark.Push(usage);
                     break;
             }
             _coreRows.Update(ref s);

@@ -161,7 +161,7 @@ internal sealed class CsvLogger : IDisposable
         ref var c = ref s.Cpu;
         switch (key)
         {
-            case "cpu":       N(sb, c.TotalUsagePct); N(sb, Ghz(c.FreqBestMhz)); break;
+            case "cpu":       N(sb, CpuUse.Total(ref c)); N(sb, Ghz(c.FreqBestMhz)); break;
             case "cpu_power": N(sb, c.PackagePowerW); break;
             case "cpu_temp":  N(sb, c.TempC); N(sb, c.TjMaxC); break;
             case "limits":    N(sb, c.PptPct); N(sb, c.TdcPct); N(sb, c.EdcPct); I(sb, c.BestCore); break;
@@ -204,7 +204,7 @@ internal sealed class CsvLogger : IDisposable
                 N(sb, rd); N(sb, wr);
                 break;
             }
-            case "core_pct":  for (int i = 0; i < cores; i++) N(sb, c.CoreUsagePct[i]); break;
+            case "core_pct":  for (int i = 0; i < cores; i++) N(sb, CpuUse.Core(ref c, i)); break;
             case "core_ghz":  for (int i = 0; i < cores; i++) N(sb, Ghz(c.CoreFreqMhz[i])); break;
             case "core_temp": for (int i = 0; i < cores; i++) N(sb, c.CoreTempC[i]); break;
             case "core_c0":   for (int i = 0; i < cores; i++) N(sb, c.CoreC0Pct[i]); break;

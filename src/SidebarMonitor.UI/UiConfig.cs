@@ -184,6 +184,10 @@ public sealed class UiConfig
     /// <summary>Which core-clock aggregate to show: 0 best, 1 mean, 2 median. Best by default.</summary>
     public int CpuFreqMode { get; set; }
 
+    /// <summary>CPU usage as busy time (HWiNFO) instead of Utility (Task Manager, the default): on Intel
+    /// hybrid parts Utility reaches its 100 % cap with a partial load (issue #4). See CpuUse.</summary>
+    public bool CpuUsageBusy { get; set; }
+
     /// <summary>Optional extra CPU readouts from the AMD SDK, off by default.</summary>
     public bool ShowCpuVid { get; set; }
     /// <summary>The HWiNFO-style "Limits" line: frequency ceiling + PPT/TDC/EDC/thermal usage.</summary>

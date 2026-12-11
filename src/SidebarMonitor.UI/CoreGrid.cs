@@ -40,7 +40,7 @@ internal sealed class CoreGrid : Grid
         if (n != _coreCount) Build(n);
         for (int i = 0; i < n && i < _cells.Length; i++)
         {
-            float v = s.Cpu.CoreUsagePct[i];
+            float v = CpuUse.Core(ref s.Cpu, i);
             _cells[i].Spark.Push(v);
             _cells[i].Label.Text = string.Create(Ci, $"{i}·{v,3:F0}%");
         }

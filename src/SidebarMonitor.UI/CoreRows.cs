@@ -141,7 +141,7 @@ internal sealed class CoreRows : FrameworkElement
         for (int i = 0; i < n; i++)
         {
             var row = _rows[i];
-            row.Usage = s.Cpu.CoreUsagePct[i];
+            row.Usage = CpuUse.Core(ref s.Cpu, i);
             row.FreqMhz = s.Cpu.CoreFreqMhz[i];
             row.TempC = s.Cpu.CoreTempC[i];
             row.C0 = s.Cpu.CoreC0Pct[i];
